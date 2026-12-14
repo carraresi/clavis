@@ -11,7 +11,7 @@ export const ptBR = {
 
   home: {
     tag: 'Treino de autocustódia',
-    title: 'Perdeu o celular. Como acessar sua carteira agora?',
+    title: 'Como recuperar a carteira se você perder o celular?',
     body: 'Escolha um saldo e treine como recuperar o acesso. Depois, confira os dados de um pagamento antes de enviar.',
     hint: 'Os saldos são fictícios. Nunca digite sua frase de recuperação em um site.',
     panel: 'Carteira de treino',

@@ -1,14 +1,23 @@
-import { initialState, advance } from './practice.js';
-import { render } from './view.js';
+import { startWallet, changeWallet } from './wallet.js';
+import { renderWallet } from './mobile.js';
 
-let state = initialState();
+const localeKey = 'clavis.wallet.language';
+function language() {
+  try {
+    const saved = localStorage.getItem(localeKey);
+    if (saved === 'en' || saved === 'pt-BR') return saved;
+  } catch { /* Offline files and private tabs can disable storage. */ }
+  return /^pt(?:-|$)/i.test(navigator.language) ? 'pt-BR' : 'en';
+}
+
+let wallet = startWallet();
 const preferences = {
-  locale: /^pt(-BR)?$/i.test(navigator.language) ? 'pt-BR' : 'en',
+  locale: language(),
   dark: matchMedia('(prefers-color-scheme: dark)').matches,
 };
 
-function draw() {
-  const { title, header, exercise, footer } = render(state, preferences);
+function redraw() {
+  const { title, header, exercise, footer } = renderWallet(wallet, preferences);
   document.title = title;
   document.documentElement.lang = preferences.locale;
   document.documentElement.dataset.theme = preferences.dark ? 'dark' : 'light';
@@ -19,28 +28,31 @@ function draw() {
 
 document.addEventListener('click', event => {
   const button = event.target.closest('button[data-action]');
-  if (!button) return;
+  if (!button || button.disabled) return;
   const { action } = button.dataset;
-  const previous = state;
-
+  const previous = wallet;
+  const changeLanguage = action === 'en' || action === 'pt-BR';
+  const keepSample = document.querySelector('.consult details')?.open;
   if (action === 'theme') preferences.dark = !preferences.dark;
-  else if (action === 'en' || action === 'pt-BR') preferences.locale = action;
-  else state = advance(state, action);
+  else if (changeLanguage) {
+    preferences.locale = action;
+    try { localStorage.setItem(localeKey, action); } catch { /* Keep it in memory instead. */ }
+  } else wallet = changeWallet(wallet, action);
 
-  draw();
-  if (previous.screen !== state.screen || action === 'restart') {
+  redraw();
+  if (previous.page !== wallet.page || previous.lesson?.screen !== wallet.lesson?.screen) {
     document.querySelector('h1').focus({ preventScroll: true });
     window.scrollTo(0, 0);
     return;
   }
-
+  if (keepSample && wallet.page === 'security') document.querySelector('.consult details').open = true;
   const controls = Array.from(document.querySelectorAll('button[data-action]'));
-  const focus = controls.find(item => item.dataset.action === action)
-    ?? controls.find(item => item.dataset.action === 'confirm');
+  const focus = changeLanguage ? document.querySelector('.lang')
+    : controls.find(item => item.dataset.action === action)
+      ?? controls.find(item => ['confirm', 'withdraw'].includes(item.dataset.action));
   focus?.focus({ preventScroll: true });
-  if (previous !== state) {
+  if (previous.lesson !== wallet.lesson) {
     document.querySelector('[role="status"]')?.scrollIntoView({ block: 'nearest' });
   }
 });
-
-draw();
+redraw();

@@ -20,9 +20,9 @@ export const en = {
   },
   card: {
     tag: 'Before you lose your phone',
-    title: 'How will you recognize your wallet?',
+    title: 'How will you recognise your wallet?',
     body: 'Look at the name and number on this card. You’ll need them to identify your wallet on a new phone.',
-    hint: 'This label helps you recognize the wallet. It can’t restore it.',
+    hint: 'This label helps you recognise the wallet. It can’t restore it.',
     panel: 'Your practice card',
     label: 'Wallet label',
     tip: 'For a real wallet, keep a private backup away from your phone. Test it while you still have access.',
@@ -116,6 +116,6 @@ export const en = {
       'Which bills are due before the next withdrawal? Have we allowed for fees?',
       'Can a second approver complete a recovery drill with a test wallet?',
     ],
-    again: 'Practice again',
+    again: 'Try again',
   },
 };

@@ -7,9 +7,10 @@ const read = file => readFile(new URL('../web/' + file, import.meta.url), 'utf8'
 const hash = source => "'sha256-" + createHash('sha256').update(source).digest('base64') + "'";
 
 // The portable edition uses the same fixed set of modules as the local server.
-// Keep this order in sync with the named imports in web/main.js and web/view.js.
+// Keep this order in sync with the named imports in the web modules.
 const files = [
-  'locales/en.js', 'locales/pt-BR.js', 'practice.js', 'icons.js', 'view.js', 'main.js',
+  'locales/en.js', 'locales/pt-BR.js', 'locales/wallet-en.js', 'locales/wallet-pt-BR.js',
+  'practice.js', 'wallet.js', 'icons.js', 'view.js', 'mobile.js', 'main.js',
 ];
 
 export async function standalone() {

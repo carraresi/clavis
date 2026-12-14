@@ -167,32 +167,14 @@ function introduction(state, copy, money) {
 }
 
 // All content comes from fixed local strings and the practice model.
-export function render(state, { locale, dark }) {
+export function renderLesson(state, locale) {
   const text = locales[locale];
   const copy = text[state.screen];
   const money = (units, asset) => formatAmount(units, asset, locale);
   const panel = panels[state.screen]({ state, copy, text, money });
-
-  return {
-    title: text.title,
-    header: `<div class="group">
-        <span class="word">clavis<span class="dot">.</span></span>
-        <span class="brand">${text.brand}</span>
-      </div>
-      <div class="group">
-        <div class="language" role="group" aria-label="${text.language}">
-          ${toggle('en', 'EN', locale === 'en')}
-          ${toggle('pt-BR', 'PT-BR', locale === 'pt-BR')}
-        </div>
-        <button type="button" class="theme" data-action="theme" aria-label="${dark ? text.light : text.dark}">
-          ${icon(dark ? 'sun' : 'moon')}
-        </button>
-      </div>`,
-    exercise: `${introduction(state, copy, money)}
-      <section class="sheet" aria-labelledby="panel">
-        <div class="top"><h2 id="panel">${copy.panel}</h2><span class="chip">${text.simulation}</span></div>
-        ${panel}
-      </section>`,
-    footer: `<span>${text.footer}</span>${button('restart', text.restart, 'textlink', 'reset')}`,
-  };
+  return `${introduction(state, copy, money)}
+    <section class="sheet" aria-labelledby="panel">
+      <div class="top"><h2 id="panel">${copy.panel}</h2><span class="chip">${text.simulation}</span></div>
+      ${panel}
+    </section>`;
 }
