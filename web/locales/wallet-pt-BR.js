@@ -41,28 +41,43 @@ export const walletPT = {
   advisory: 'Consultoria de autocustódia', proposal: 'Pedir uma proposta', outside: 'Abre em outra aba',
   experience: 'Na Ledger, liderei a equipe que ajudava desenvolvedores a integrar serviços ao Ledger Live.',
   privacy: 'Suas chaves ficam com você. Nunca envie palavras de recuperação.',
-  previewPlan: 'Ver exemplo de entrega', planLabel: 'Exemplo fictício',
+  planLabel: 'Exemplo fictício',
   profiles: {
     individual: {
       label: 'Para mim', question: 'Se você perder o celular, como vai recuperar a carteira?',
       tip: 'Experimente recuperar o acesso em outro aparelho e conferir se encontrou a carteira certa.',
       offer: 'Reviso sua carteira com você. Testamos a recuperação em uma carteira de treino e registramos o que funcionou e o que falta ajustar.',
       sample: 'Registro do teste de recuperação',
-      example: 'Marina recuperou a carteira de teste e conferiu o endereço. Antes de repetir sozinha, ela vai incluir no roteiro o nome do aplicativo que usou.',
+      preview: 'Ver exemplo de relatório',
+      example: [
+        ['Teste', 'Marina simulou a perda do celular e restaurou a carteira de treino em outro aparelho.'],
+        ['Resultado', 'O endereço conferiu. Marina precisou de ajuda para identificar qual aplicativo usar.'],
+        ['Próximo passo', 'Incluir o nome do aplicativo no roteiro e repetir o teste sem ajuda.'],
+      ],
     },
     family: {
       label: 'Família', question: 'Se você não puder ajudar, sua família sabe por onde começar?',
       tip: 'Quem deve ser avisado primeiro? Onde essa pessoa encontra as instruções?',
       offer: 'Preparo com você um guia para a família. Registramos quem chamar, onde encontrar as instruções e o que cada pessoa pode fazer.',
       sample: 'Guia de continuidade familiar',
-      example: 'Se Paulo estiver ausente, a irmã procura a pessoa indicada no guia. Os dois conferem as instruções antes de tentar recuperar o acesso.',
+      preview: 'Ver exemplo de guia',
+      example: [
+        ['Quando usar', 'Se Paulo não puder orientar a família, a irmã dele, Ana, inicia o plano.'],
+        ['Primeiro contato', 'Ana liga para Clara, a pessoa indicada por Paulo. Juntas, localizam o guia na pasta de documentos da família.'],
+        ['Próxima revisão', 'Ana e Clara repetem o ensaio quando mudar um dos contatos.'],
+      ],
     },
     company: {
       label: 'Empresa', question: 'Se um sócio estiver ausente, quem aprova os pagamentos?',
       tip: 'Escolha uma conta que vence amanhã. Sua equipe sabe quem prepara o pagamento e quem pode aprovar?',
       offer: 'Defino com sua equipe os limites de aprovação e quem pode substituir cada responsável. Testamos o procedimento e deixamos as regras por escrito.',
       sample: 'Regras de aprovação e substituição',
-      example: 'O financeiro prepara o pagamento. Acima do limite combinado, duas pessoas aprovam. Se uma delas faltar, a equipe consulta a lista de substitutos autorizados.',
+      preview: 'Ver exemplo de regras',
+      example: [
+        ['Preparação', 'O financeiro confere a nota fiscal e prepara o pagamento.'],
+        ['Aprovação', 'Acima de US$ 5.000, a diretora financeira e um sócio precisam aprovar.'],
+        ['Ausência', 'Se a diretora estiver de férias, o substituto designado assume a parte dela. O sócio ainda precisa aprovar.'],
+      ],
     },
   },
 };

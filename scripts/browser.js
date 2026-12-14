@@ -87,6 +87,10 @@ async function run({ width, locale, theme, portable }, origin) {
         await click(lang);
         await checkLanguage(lang);
         assert.equal(await page.locator('details[open]').count(), 1);
+        assert.equal(await page.locator('details dd').count(), 3);
+        const link = await page.locator('.consult a').boundingBox();
+        const nav = await page.locator('footer').boundingBox();
+        assert.ok(link.y + link.height <= nav.y, 'Navigation obscures the proposal link');
         assert.equal(await page.locator('[aria-pressed=true]').getAttribute('data-action'), audience);
         const prefix = lang === 'en' ? '/en' : '';
         const url = `https://rodrigocarraresi.com${prefix}/contato/?topic=clavis&audience=${audience}#contact-request`;

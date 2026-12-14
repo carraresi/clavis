@@ -108,9 +108,10 @@ function security(s, t, locale) {
       <p class="bio">${t.experience}</p>
       <p>${profile.offer}</p>
       <details>
-        <summary>${icon('paper', 17)}${t.previewPlan}${icon('go', 16)}</summary>
+        <summary>${icon('paper', 17)}${profile.preview}${icon('go', 16)}</summary>
         <div class="sample"><small>${t.planLabel}</small><strong>${profile.sample}</strong>
-          <p>${profile.example}</p></div>
+          <dl>${profile.example.map(([title, detail]) =>
+            `<dt>${title}</dt><dd>${detail}</dd>`).join('')}</dl></div>
       </details>
       <a class="primary" href="${target}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">
         ${t.proposal} ${icon('send', 18)}<span class="visually-hidden"> ${t.outside}</span>

@@ -242,7 +242,13 @@ summary::-webkit-details-marker { display: none; }
 summary .glyph-go { margin-left: auto; }
 details[open] .glyph-go { transform: rotate(90deg); }
 .sample { padding: 13px; margin: 0 0 8px; background: var(--paper); border-radius: 13px; display: grid; gap: 5px; }
-.sample p { font-size: .88rem; }
+.sample dl, .sample dd { margin: 0; font-size: .89rem; }
+.sample dt { font-weight: 630; color: var(--active); margin: 9px 0 2px; }
+main:has(.consult details[open]) + footer { position: static; }
+.consult { scroll-margin-block: 12px; }
+@media (max-height: 740px) {
+  main:has(.security) + footer { position: static; }
+}
 .primary, summary, button { scroll-margin-block: 10px 98px; }
 .lead, .sheet { display: grid; gap: 12px; }
 .lead h1 { font-size: 1.4rem; }

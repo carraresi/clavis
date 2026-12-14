@@ -26,6 +26,14 @@ function redraw() {
   document.querySelector('#footer').innerHTML = footer;
 }
 
+// Keep the sample and its next step together when opened on a small screen.
+document.addEventListener('toggle', event => {
+  const panel = event.target;
+  if (panel.open && panel.matches('.consult details') && document.activeElement === panel.querySelector('summary')) {
+    panel.closest('.consult').scrollIntoView({ block: 'nearest' });
+  }
+}, true);
+
 document.addEventListener('click', event => {
   const button = event.target.closest('button[data-action]');
   if (!button || button.disabled) return;

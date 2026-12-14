@@ -41,28 +41,43 @@ export const walletEN = {
   advisory: 'Self-custody consulting', proposal: 'Request a proposal', outside: 'Opens in a new tab',
   experience: 'At Ledger, I led the team that helped developers integrate services into Ledger Live.',
   privacy: 'Your keys stay with you. Never share your recovery phrase.',
-  previewPlan: 'See a sample document', planLabel: 'Fictional example',
+  planLabel: 'Fictional example',
   profiles: {
     individual: {
       label: 'For me', question: 'If you lost your phone, how would you recover your wallet?',
       tip: 'Try restoring access on another device and checking that you have the right wallet.',
       offer: 'I review your wallet with you. We run a recovery test with a practice wallet and record what worked and what still needs attention.',
       sample: 'Recovery test report',
-      example: 'Marina recovered the practice wallet and checked the address. Before trying again on her own, she’ll add the name of the app to her instructions.',
+      preview: 'View sample report',
+      example: [
+        ['Test', 'Marina simulated losing her phone and restored the practice wallet on another device.'],
+        ['Result', 'The address matched. Marina needed help identifying which app to use.'],
+        ['Next step', 'Add the name of the app to the instructions and repeat the test without help.'],
+      ],
     },
     family: {
       label: 'Family', question: 'Would your family know where to start if you couldn’t help?',
       tip: 'Who should they contact first? Where would that person find the instructions?',
       offer: 'I help you write a guide for your family. It covers who to contact, where to find instructions and what each person can do.',
       sample: 'Family continuity guide',
-      example: 'If Paulo is away, his sister contacts the person named in the guide. Together they check the instructions before trying to recover access.',
+      preview: 'View sample guide',
+      example: [
+        ['When to use it', 'If Paulo is unable to help, his sister Ana puts the plan into action.'],
+        ['First contact', 'Ana calls Clara, the person Paulo chose. Together they find the guide in the family records.'],
+        ['Next review', 'Ana and Clara repeat the exercise whenever a contact changes.'],
+      ],
     },
     company: {
       label: 'Business', question: 'Who can approve payments if a business partner is away?',
       tip: 'Pick an invoice due tomorrow. Does your team know who prepares the payment and who can approve it?',
       offer: 'Your team and I agree on approval limits and who can step in if someone is away. We test the process and put the rules in writing.',
       sample: 'Payment approvals and backup roles',
-      example: 'Finance prepares the payment. Two people approve it above the agreed limit. If one is away, the team checks the list of authorised substitutes.',
+      preview: 'View sample approval rules',
+      example: [
+        ['Preparation', 'Finance checks the invoice and prepares the payment.'],
+        ['Approval', 'Payments above US$5,000 need approval from the finance director and a partner.'],
+        ['Absence', 'If the director is on leave, the designated deputy takes her place. The partner still needs to approve.'],
+      ],
     },
   },
 };
