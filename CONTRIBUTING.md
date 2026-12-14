@@ -23,3 +23,15 @@ Use English for code, documentation, issues and pull requests. Write interface t
 - Explain one user-visible outcome and how to reproduce it. Use fictional data in screenshots.
 
 Keep the simulator self-contained. It has no accounts, tracking scripts or external services. If your change needs real keys, funds, personal data or a remote API, discuss the design separately before writing code.
+
+## Optional Chrome checks
+
+To check the interface at 320, 375, 430 and 1280 pixels, use Chrome and run the commands below. Playwright is only needed for this test. The app itself has no runtime dependencies.
+
+```sh
+npm run build
+npm install --ignore-scripts --no-save --package-lock=false playwright-core@1.58.2
+node scripts/browser.js
+```
+
+The browser test checks the local server and the offline file. It saves screenshots to `dist/layout/` for manual review.
