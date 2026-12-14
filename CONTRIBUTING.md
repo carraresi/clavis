@@ -1,0 +1,25 @@
+# Contributing to Clavis
+
+Pick a small change that makes a particular decision easier for someone using a wallet for the first time. A good issue describes the screen, what you expected and what happened. Use the fictional examples that ship with Clavis.
+
+## Find the right file
+
+| Change | Location |
+| --- | --- |
+| Assets, balances, fees and allowed actions | [web/practice.js](web/practice.js) |
+| English and Brazilian Portuguese | [web/locales](web/locales) |
+| Screens and icons | [web/view.js](web/view.js) and [web/icons.js](web/icons.js) |
+| Keyboard focus, language and theme | [web/main.js](web/main.js) |
+| Layout | [web/styles.css](web/styles.css) |
+| Checks | [test](test) |
+
+Use English for code, documentation, issues and pull requests. Write interface text in both English and Brazilian Portuguese. Keep names, amounts, warnings and button outcomes consistent. Read each translation aloud. Use the term a wallet owner would look for on the screen.
+
+## Before opening a pull request
+
+- Run `npm run check` with Node.js 22 or later.
+- Start the app with `npm start`. Follow the [field test](docs/field-test.md) for the screens you changed. Mention any checks you couldn't run.
+- For a behavior change, add a test that would have failed before the change.
+- Explain one user-visible outcome and how to reproduce it. Use fictional data in screenshots.
+
+Keep the simulator self-contained. It has no accounts, tracking scripts or external services. If your change needs real keys, funds, personal data or a remote API, discuss the design separately before writing code.

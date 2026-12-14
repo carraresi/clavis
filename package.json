@@ -1,0 +1,15 @@
+{
+  "name": "clavis",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Practice recovering a wallet and checking a payment with fictional balances.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node scripts/standalone.js",
+    "start": "node scripts/serve.js",
+    "test": "node --test",
+    "check": "node --check web/main.js && node --test"
+  }
+}
