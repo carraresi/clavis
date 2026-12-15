@@ -2,11 +2,9 @@
 
 # Clavis
 
-If you lost your phone today, could you still use your wallet?
+Open a gift in bitcoin, send digital dollars to Ana or see how much of your balance you can still spend after investing. Clavis is an open-source practice wallet in **international English** and **Brazilian Portuguese (pt-BR)**.
 
-Clavis is an open-source practice wallet. Work through a lost-phone scenario, check which wallet you recovered and spot an incorrect address before confirming a payment. The interface is available in English and **Brazilian Portuguese (pt-BR)**.
-
-**Every balance is fictional.** Clavis doesn't create keys, accept deposits, verify real backups or connect to a blockchain. You can try it without an account.
+**All balances, prices and returns are fictional.** Clavis never creates keys, accepts deposits, verifies a real backup or connects to a blockchain. You can try it without an account.
 
 ## Run locally
 
@@ -18,18 +16,18 @@ npm start
 
 Open [127.0.0.1:4173](http://127.0.0.1:4173) in your browser. To run the checks separately, use `npm run check`.
 
-To use Clavis offline, run `npm run build` and open `dist/Clavis.html`. The single file includes both languages and both themes.
+For an offline copy, run `npm run build` and open `dist/Clavis.html`. The file includes both languages, both themes and all exercises.
 
 ## Try it
 
-1. Choose bitcoin (BTC), digital dollars (USDT) or digital gold (XAUT).
-2. Look at the label on your practice card. Imagine your phone is gone and Clavis is offline. Which recovery option would still work?
-3. Identify the wallet. Compare Ana’s payment request with the destination and fee before confirming.
-4. Choose the recovery checklist for your household or team.
+1. Open Rodrigo’s bitcoin gift. Your starting balance of US$950 rises to US$1,000.
+2. Select **Send** and try both sides of the invitation. You can cancel until Ana accepts. No message is sent.
+3. Select **Invest**, skip ahead 30 days and withdraw. Check **Activity** to see how the balance changed.
+4. Open **Security** and choose who the plan is for. Try the recovery exercise with a separate fictional wallet or see an example of a written plan.
 
-The separate USDT exercise asks whether you can pay a supplier tomorrow if some of your money is on loan. Change the amount to see when you run short.
+The demo keeps its balances and activity in memory. Reloading starts a new session. It remembers your language choice when browser storage is available.
 
-All exercises run in memory. Reloading clears your progress. The practice card is a visual clue. It cannot replace a wallet backup.
+**Security** includes an optional link to Rodrigo Carraresi’s consulting enquiry form. Opening the link takes you to the website in the selected language, with a personal, family or business enquiry selected. That step requires an internet connection. No account data, balances or activity are attached. A visitor can do every exercise without opening the website.
 
 ## Project status
 

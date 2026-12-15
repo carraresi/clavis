@@ -31,6 +31,11 @@ test('the offline app starts in Portuguese and keeps progress on a language chan
   });
   const activate = action => click({ target: { closest: () => ({ dataset: { action } }) } });
   assert.equal(document.documentElement.lang, 'pt-BR');
+  activate('gift');
+  activate('home');
+  assert.match(elements['#exercise'].innerHTML, /1\.000,00/);
+  activate('security');
+  activate('practise');
   activate('BTC');
   const card = elements['#exercise'].innerHTML.match(/(RIO|LUZ) (42|24)/)[0];
   activate('losePhone');
@@ -47,4 +52,6 @@ test('the offline app starts in Portuguese and keeps progress on a language chan
   assert.match(elements['#exercise'].innerHTML, /0\.000895 BTC/);
   activate('restart');
   assert.match(elements['#exercise'].innerHTML, /Choose an asset/);
+  activate('home');
+  assert.match(elements['#exercise'].innerHTML, /1,000\.00/);
 });

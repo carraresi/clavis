@@ -6,9 +6,11 @@ Pick a small change that makes a particular decision easier for someone using a 
 
 | Change | Location |
 | --- | --- |
-| Assets, balances, fees and allowed actions | [web/practice.js](web/practice.js) |
+| Wallet balances, gifts, transfers and simulated returns | [web/wallet.js](web/wallet.js) |
+| Wallet screens and links | [web/mobile.js](web/mobile.js) |
+| Recovery exercise and practice payment fees | [web/practice.js](web/practice.js) |
 | English and Brazilian Portuguese | [web/locales](web/locales) |
-| Screens and icons | [web/view.js](web/view.js) and [web/icons.js](web/icons.js) |
+| Recovery screens and icons | [web/view.js](web/view.js) and [web/icons.js](web/icons.js) |
 | Keyboard focus, language and theme | [web/main.js](web/main.js) |
 | Layout | [web/styles.css](web/styles.css) |
 | Checks | [test](test) |
@@ -22,7 +24,7 @@ Use English for code, documentation, issues and pull requests. Write interface t
 - For a behavior change, add a test that would have failed before the change.
 - Explain one user-visible outcome and how to reproduce it. Use fictional data in screenshots.
 
-Keep the simulator self-contained. It has no accounts, tracking scripts or external services. If your change needs real keys, funds, personal data or a remote API, discuss the design separately before writing code.
+Keep the simulator self-contained. All exercises run locally. Keep the optional proposal link separate from the exercises. Never include wallet details in the link. If your change needs real keys, funds, personal data or a remote API, discuss the design separately before writing code.
 
 ## Optional Chrome checks
 

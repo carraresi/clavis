@@ -32,7 +32,7 @@ async function run({ width, locale, theme, portable }, origin) {
   async function checkLayout() {
     const overflow = await page.evaluate(() => {
       const root = document.documentElement;
-      const clipped = [...document.querySelectorAll('button, h1, .sheet, .details, .ticket')]
+      const clipped = [...document.querySelectorAll('button, h1, .sheet, .details, .ticket, .consult, .entry, a, summary')]
         .filter(el => el.scrollWidth > el.clientWidth + 1)
         .map(el => el.className || el.tagName);
       if (root.scrollWidth > root.clientWidth) clipped.push('page');
@@ -48,11 +48,57 @@ async function run({ width, locale, theme, portable }, origin) {
 
   try {
     await page.goto(portable ? offline : origin);
-    await page.locator('[data-action="BTC"]').waitFor();
-    assert.equal(await page.locator('html').getAttribute('lang'), locale);
+    await page.locator('[data-action="gift"]').waitFor();
+    const other = locale === 'en' ? 'pt-BR' : 'en';
+    const screenshot = name => page.screenshot({
+      path: `dist/layout/${locale}-${width}-${name}.png`, fullPage: true,
+    });
+    const checkLanguage = async expected => {
+      assert.equal(await page.locator('html').getAttribute('lang'), expected);
+    };
+    await checkLanguage(locale);
     await checkLayout();
-    await page.screenshot({ path: `dist/layout/${locale}-${width}.png`, fullPage: true });
-
+    await screenshot('home');
+    await click('gift');
+    await click('home');
+    await click('privacy');
+    await click('privacy');
+    await click('send');
+    await click('amount-1000');
+    await click('reserve');
+    await click('preview');
+    await click('accept');
+    await click('history');
+    await click('home');
+    await click('receive');
+    await click('credit');
+    await click('home');
+    await click('invest');
+    await click('deposit');
+    await click('advance');
+    await click('withdraw');
+    assert.match(await page.locator('h1').innerText(), locale === 'en' ? /1,000\.40/ : /1\.000,40/);
+    await click('security');
+    await screenshot('security');
+    await page.locator('summary').press('Enter');
+    for (const audience of ['family', 'company', 'individual']) {
+      await click(audience);
+      for (const lang of [other, locale]) {
+        await click(lang);
+        await checkLanguage(lang);
+        assert.equal(await page.locator('details[open]').count(), 1);
+        assert.equal(await page.locator('details dd').count(), 3);
+        const link = await page.locator('.consult a').boundingBox();
+        const nav = await page.locator('footer').boundingBox();
+        assert.ok(link.y + link.height <= nav.y, 'Navigation obscures the proposal link');
+        assert.equal(await page.locator('[aria-pressed=true]').getAttribute('data-action'), audience);
+        const prefix = lang === 'en' ? '/en' : '';
+        const url = `https://rodrigocarraresi.com${prefix}/contato/?topic=clavis&audience=${audience}#contact-request`;
+        assert.equal(await page.locator('a').getAttribute('href'), url);
+      }
+      if (audience === 'family') await screenshot('family');
+    }
+    await click('practise');
     for (const asset of ['BTC', 'USDT', 'XAUT']) {
       await click(asset);
       const label = (await page.locator('.mark').innerText()).trim();
@@ -61,7 +107,7 @@ async function run({ width, locale, theme, portable }, origin) {
       await click('support');
       await click('backup');
       await click('remind');
-      await click(locale === 'en' ? 'pt-BR' : 'en');
+      await click(other);
       await click(label);
       await click('confirm');
       assert.equal(await page.locator('.alert').count(), 1);
@@ -79,8 +125,10 @@ async function run({ width, locale, theme, portable }, origin) {
     await click('lend-50');
     assert.match(await page.locator('.alert').innerText(), /10 USDT/);
     await click('theme');
+    await click(other);
     await page.reload();
-    await page.locator('[data-action="BTC"]').waitFor();
+    await page.locator('[data-action="gift"]').waitFor();
+    if (!portable) await checkLanguage(other);
     assert.deepEqual(errors, []);
     console.log(`Passed ${width}px, ${locale}, ${portable ? 'offline' : 'local server'}`);
   } finally {

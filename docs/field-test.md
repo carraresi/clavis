@@ -4,11 +4,15 @@ Give the participant a fresh session with fictional balances. Ask them to think 
 
 ## Tasks
 
-1. Choose an asset. Imagine your phone broke and the app is unavailable. How would you regain access?
-2. Check that you recovered the right wallet. What evidence would you use with a real wallet?
-3. Pay Ana. Pause at the review screen and explain what you would check. Who pays the fee, and in which asset?
-4. Open the separate cash exercise. You have 100 USDT. A bill for 60 is due tomorrow and 50 is unavailable. What happens? Try a smaller loan.
-5. Find the checklist for your household or team. Name one thing you would prepare before losing a device.
+1. Open the bitcoin gift. Send Ana US$25. Explain when you can still cancel and what happens when she accepts.
+2. Invest US$100, skip ahead 30 days and withdraw. Which amount would you be able to send before withdrawing?
+3. Open Security and try recovering a wallet. Choose an asset. Imagine your phone broke and the app is unavailable. How would you regain access?
+4. Check that you recovered the right wallet. What evidence would you use with a real wallet?
+5. Pay Ana. Pause at the review screen and explain what you would check. Who pays the fee, and in which asset?
+6. Open the separate cash exercise. You have 100 USDT. A bill for 60 is due tomorrow and 50 is unavailable. What happens? Try a smaller loan.
+7. Find the checklist for your household or team. Name one thing you would prepare before losing a device.
+
+8. Return to Security. Choose a family or business and open the sample document. Can you tell what the consultant would deliver and which step leaves the demo? Do not submit a request during testing.
 
 ## What to observe
 
@@ -20,6 +24,6 @@ A participant should be able to explain why an email code alone cannot recover t
 
 - Try 320, 375 and 430 pixel widths and a desktop window. Check both themes and 200% zoom.
 - Complete the flow with the keyboard. Check focus after an incorrect answer and after switching screens.
-- Switch between English and Brazilian Portuguese during recovery. The wallet label, original amount and progress should stay the same.
+- Switch between English and Brazilian Portuguese during recovery, after accepting an invitation and with the sample document open. The wallet label, original amount and progress should stay the same.
 - Check every asset. The gold payment deducts its fictional fee from a separate USDT balance.
-- Reload and confirm the exercise starts over. Check that the browser requests only local app files.
+- Reload and confirm the exercise starts over. Check that the browser requests only local app files until you deliberately follow the proposal link.

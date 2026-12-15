@@ -4,7 +4,7 @@ The first test is simple. Can someone explain how to regain access when both the
 
 ## 1. Test the simulator
 
-The current release uses fictional balances for native bitcoin, USDT and tokenized gold (XAUT). One exercise covers wallet recovery and payment review. Another covers a bill that falls due while funds are on loan.
+The current release uses fictional balances for native bitcoin, USDT and tokenized gold (XAUT). You can receive a bitcoin gift, try both sides of a transfer and explore a fictional return on digital dollars. Separate exercises cover wallet recovery, checking a payment and a bill that falls due while funds are on loan.
 
 Run the [field test](field-test.md) in both languages. Revise any screen that makes people think a wallet label, email code or support agent can restore the keys in this scenario. Publish an anonymized summary of the confusing steps.
 
