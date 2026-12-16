@@ -14,7 +14,7 @@ try {
     [428, 926, false, true], [1348, 820, true, false], [768, 1024, false, true]
   ]) {
     const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, isMobile: width < 600,
-      colorScheme: dark ? 'dark' : 'light', reducedMotion: 'reduce' })
+      colorScheme: dark ? 'dark' : 'light', reducedMotion: width === 320 || width === 768 ? 'reduce' : 'no-preference' })
     page.setDefaultTimeout(4000)
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
@@ -65,6 +65,8 @@ try {
     await page.getByText(pt ? /identificação é diferente/ : /reference is different/).waitFor()
     await check('match')
     await page.getByText(mark, { exact: true }).tap()
+    // Unmount the success view with motion enabled as well as reduced.
+    // Animated cancels the outstanding spring when the user continues.
     await check('restored')
     await tap('Receber de Alex', 'Receive from Alex')
     await page.getByRole('radio', { name: /Bitcoin/ }).tap()

@@ -115,8 +115,10 @@ export function Wallet ({ language, onExit }: { language: Language, onExit: () =
         <Line label={t('Total', 'Total')} value={asset === 'BTC' ? format(units + sampleFee.BTC) : format(units) + ' + ' + fee}/>
         <Line label={t('Saldo após o envio', 'Balance after sending')} value={format(s.balances[asset] - units - (asset === 'BTC' ? sampleFee.BTC : 0n))}/>
       </View>
-      <Hint>{t('Em um envio real, confira com a outra pessoa o endereço e a rede. Aqui você usa apenas moedas de teste.',
-        'For a real payment, check the address and network with the recipient. Here you only use test funds.')}</Hint>
+      <Hint>{asset === 'BTC' ? t('A taxa sai do seu saldo em bitcoin. Confira o destinatário antes de confirmar.',
+        'The fee comes from your bitcoin balance. Check the recipient before confirming.') :
+        t('A taxa sai de uma reserva de ETH fictício. Em uma carteira real, confira se há saldo para pagar a taxa da rede.',
+          'The fee comes from a separate test ETH balance. In a real wallet, check that you have enough to pay the network fee.')}</Hint>
       <Action label={t('Confirmar envio de teste', 'Confirm test transfer')} onPress={() => dispatch({ type: 'confirm' })}/>
       <Action label={t('Cancelar', 'Cancel')} quiet onPress={home}/>
     </>
