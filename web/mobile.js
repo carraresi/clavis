@@ -4,6 +4,7 @@ import { ptBR } from './locales/pt-BR.js';
 import { walletEN } from './locales/wallet-en.js';
 import { walletPT } from './locales/wallet-pt-BR.js';
 import { icon } from './icons.js';
+import { journeyEN, journeyPT } from './locales/journey.js';
 import { renderLesson } from './view.js';
 
 const feeds = {
@@ -190,7 +191,10 @@ function subpage(s, t, locale) {
 
 export function renderWallet(state, { locale, dark }) {
   const isPT = locale === 'pt-BR';
-  const t = isPT ? walletPT : walletEN;
+  const base = isPT ? walletPT : walletEN;
+  const invite = isPT ? journeyPT : journeyEN;
+  const t = state.invited ? { ...base, gift:invite.gift, waiting:invite.waiting, receiveTitle:state.giftOpened ? base.receiveTitle : invite.invite,
+    giftNote:invite.credit, entries:{...base.entries, gift:[invite.origin,base.entries.gift[1]]} } : base;
   const common = isPT ? ptBR : en;
   const section = state.page === 'history' ? 'history' :
     ['security', 'lesson'].includes(state.page) ? 'security' : 'home';

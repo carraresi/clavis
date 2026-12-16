@@ -10,7 +10,7 @@ const hash = source => "'sha256-" + createHash('sha256').update(source).digest('
 // Keep this order in sync with the named imports in the web modules.
 const files = [
   'locales/en.js', 'locales/pt-BR.js', 'locales/wallet-en.js', 'locales/wallet-pt-BR.js',
-  'practice.js', 'wallet.js', 'icons.js', 'view.js', 'mobile.js', 'main.js',
+  'locales/journey.js', 'practice.js', 'wallet.js', 'journey.js', 'icons.js', 'view.js', 'mobile.js', 'journey-view.js', 'main.js',
 ];
 
 export async function standalone() {
