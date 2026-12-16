@@ -4,9 +4,9 @@
 
 Open a gift in bitcoin, send digital dollars to Ana or see how much of your balance you can still spend after investing. Clavis is an open-source practice wallet in **international English** and **Brazilian Portuguese (pt-BR)**.
 
-**All balances, prices and returns are fictional.** Clavis never creates keys, accepts deposits, verifies a real backup or connects to a blockchain. You can try it without an account.
+**All balances, prices and returns are fictional.** The simulator never creates keys, accepts deposits, verifies a real backup or connects to a blockchain. You can try it without an account.
 
-## Run locally
+## Run the simulator locally
 
 Use Node.js 22 or later. There are no packages to install.
 
@@ -34,7 +34,7 @@ A website embedding Clavis can use the five completion flags to resume practice 
 
 ## Project status
 
-The simulator works independently. A separate experiment with [Tether’s Wallet Development Kit](https://docs.wdk.tether.io/) is planned for test funds. The open question is whether someone can recover the same accounts and make a payment if the original app is unavailable.
+The [WDK payments experiment](payments/README.md) runs separately from the simulator. It tests recovery and signed transfers with disposable keys, a local chain and an offline Bitcoin client. It cannot accept deposits. Its scope is sending, receiving and recovering access. No investment features are planned for the payments app.
 
 [Roadmap](docs/roadmap.md) · [Field test](docs/field-test.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 

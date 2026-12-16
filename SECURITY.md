@@ -1,8 +1,12 @@
 # Security
 
-Clavis simulates wallet decisions. It does not generate keys, sign transactions, store backups or connect to a wallet. A successful exercise says nothing about whether a real backup works.
+The Clavis web app simulates wallet decisions. It does not generate keys, sign transactions, store backups or connect to a wallet. A successful exercise says nothing about whether a real backup works.
 
 Do not enter or share recovery words, passwords, private keys, wallet addresses or account screenshots. Use only the example data from the simulator.
+
+## Local WDK checks
+
+The [payments package](payments/README.md) creates temporary keys for automated tests only. Never reuse them, fund a test address, supply your own recovery data or point the tests at a public network. Local encrypted test data is disposable. JavaScript strings may remain in memory. Keep memory dumps, transaction payloads and private logs out of public reports.
 
 ## Reporting a concern
 
