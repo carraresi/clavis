@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, View } from 'react-native'
 import { usePreventScreenCapture } from 'expo-screen-capture'
 import { AccountGate, type Account } from './auth/AccountGate'
@@ -6,7 +6,7 @@ import { useLocalWallet, WalletProvider } from './wdk'
 import type { Language } from './ui/navigation'
 import { Icon } from './ui/art'
 import { Action, Body, Content, Heading, usePalette } from './ui/shared'
-import { Wallet } from './ui/Wallet'
+import { DeviceRecovery } from './DeviceRecovery'
 
 type Props = {
   language: Language
@@ -35,6 +35,8 @@ function DeviceAccess ({ account, language }: { account: Account, language: Lang
   const t = (pt: string, en: string) => language === 'pt-BR' ? pt : en
   const { active } = usePalette()
   const [enrolment, setEnrolment] = useState<'idle' | 'pending' | 'confirmed' | 'failed'>('idle')
+  const [recovery, setRecovery] = useState<'backup'|'restore'|null>(null)
+  useEffect(() => { setRecovery(null) }, [status])
   const inFlight = useRef(false)
   const enrolling = enrolment === 'pending'
   const hasPasskey = account.hasPasskey || enrolment === 'confirmed'
@@ -64,8 +66,24 @@ function DeviceAccess ({ account, language }: { account: Account, language: Lang
     }
   }
 
+  if ((status === 'ready' && recovery === 'backup') || (status === 'new' && recovery === 'restore')) {
+    return <DeviceRecovery language={language} mode={recovery} onBack={() => setRecovery(null)} />
+  }
   if (status === 'ready') {
-    return <Wallet language={language} onExit={lock} onSignOut={signOut} hasPasskey={hasPasskey} />
+    return <Content>
+      <Icon name="shield" size={42} color={active}/>
+      <Heading>{t('Carteira de teste aberta', 'Test wallet unlocked')}</Heading>
+      <Body>{t('Esta carteira usa uma rede de teste do Bitcoin. Os pagamentos ficam desativados até validarmos a recuperação em dois aparelhos.',
+        'This wallet uses a Bitcoin test network. Payments stay disabled until we verify recovery across two phones.')}</Body>
+      <Action label={t('Criar cópia de segurança', 'Back up test wallet')} onPress={() => setRecovery('backup')}/>
+      <Body>{t('Para testar a recuperação, use outro celular com o aplicativo do piloto. Na tela de criação, escolha “Recuperar carteira de teste”.',
+        'To test recovery, use another phone with the pilot app. Choose “Restore test wallet” on the setup screen.')}</Body>
+      <Body>{hasPasskey ? t('Sua chave de acesso protege a entrada na conta. Guarde a cópia da carteira separadamente.',
+        'Your passkey protects account sign-in. Store the wallet backup separately.') : t('Guarde os dois códigos em locais separados.',
+        'Store the two codes separately.')}</Body>
+      <Action quiet label={t('Bloquear carteira', 'Lock wallet')} onPress={lock}/>
+      <Action quiet label={t('Sair da conta', 'Sign out')} onPress={signOut}/>
+    </Content>
   }
 
   const exit = <Action quiet label={t('Sair da conta', 'Sign out')} onPress={signOut} disabled={enrolling} />
@@ -109,8 +127,13 @@ function DeviceAccess ({ account, language }: { account: Account, language: Lang
     {notice && <View accessibilityLiveRegion="polite"><Body>{notice}</Body></View>}
     <Action disabled={enrolling} onPress={verifyDevice}
       label={creating ? t('Criar carteira de teste', 'Create test wallet') : t('Desbloquear carteira', 'Unlock wallet')} />
-    <Body>{t('A carteira fica neste aparelho. Ainda não é possível recuperá-la em outro, mesmo entrando na sua conta.',
-      'Your wallet stays on this device. You can’t restore it on another device yet, even if you sign in.')}</Body>
+    {creating && <Action quiet disabled={enrolling} label={t('Recuperar carteira de teste', 'Restore test wallet')}
+      onPress={() => setRecovery('restore')}/>}
+    <Body>{creating
+      ? t('Já tem os códigos do piloto? Escolha recuperar antes de criar outra carteira. Nunca digite aqui as palavras de uma carteira real.',
+        'Already have pilot codes? Restore before creating another wallet. Never enter recovery words from a real wallet here.')
+      : t('A carteira fica protegida neste aparelho. Abra a carteira para criar uma cópia de segurança.',
+        'Your wallet is protected on this device. Unlock it to create a backup.')}</Body>
     {account.passkeysEnabled && !hasPasskey &&
       <Action quiet disabled={enrolling} onPress={enrol}
         label={enrolling ? t('Aguardando confirmação…', 'Waiting for confirmation…')

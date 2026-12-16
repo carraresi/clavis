@@ -2,7 +2,7 @@ import React, { createContext, useContext, useLayoutEffect, useRef, useState } f
 import { AppState } from 'react-native'
 import * as Crypto from 'expo-crypto'
 import * as Device from 'expo-local-authentication'
-import { WdkAppProvider, createSecureStorage, useWdkApp, useWalletManager } from '@tetherto/wdk-react-native-core'
+import { WdkAppProvider, createSecureStorage, useAddresses, useWdkApp, useWalletManager } from '@tetherto/wdk-react-native-core'
 import { localId, profile } from './profile'
 import { startSession, type LocalWallet, type WalletError, type WalletSnapshot } from './session'
 
@@ -55,7 +55,9 @@ const loading: WalletSnapshot = { status: 'loading', error: null }
 
 function Account ({ userId, language, children }: Props) {
   const { state } = useWdkApp()
-  const { createWallet, unlock, lock } = useWalletManager()
+  const { createWallet, unlock, lock, getMnemonic, getSeedAndEntropyFromMnemonic, getMnemonicFromEntropy,
+    createTemporaryWallet, clearTemporaryWallet, restoreWallet } = useWalletManager()
+  const { loadAddresses } = useAddresses()
   const promptLanguage = useRef(language)
   useLayoutEffect(() => { promptLanguage.current = language }, [language])
   const session = useRef<ReturnType<typeof startSession> | null>(null)
@@ -70,6 +72,10 @@ function Account ({ userId, language, children }: Props) {
     function identity () {
       if (!key || !active) throw new Error('Missing account')
       return key
+    }
+    async function empty () {
+      const parts = await storage.getAllEncrypted(identity())
+      return parts.encryptionKey === null && parts.encryptedEntropy === null && parts.encryptedSeed === null
     }
     const instance = startSession({
       lock,
@@ -86,8 +92,33 @@ function Account ({ userId, language, children }: Props) {
         try { return await deviceCheck(promptLanguage.current) }
         finally { prompting = false }
       },
-      create: () => createWallet(identity()),
-      unlock: () => unlock(identity())
+      async create (current) {
+        if (!await empty() || !current() || AppState.currentState !== 'active') throw new Error('Slot unavailable')
+        await createWallet(identity())
+      },
+      unlock: () => unlock(identity()),
+      recovery: {
+        read: () => getMnemonic(identity()),
+        wrap: getSeedAndEntropyFromMnemonic,
+        unwrap: getMnemonicFromEntropy,
+        async address () {
+          const [first] = await loadAddresses([0], ['bitcoin'])
+          if (!first?.success || first.accountIndex !== 0 || first.network !== 'bitcoin') {
+            throw new Error('Test address unavailable')
+          }
+          return first.address
+        },
+        sha256: text => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, text),
+        async temporary (words) {
+          await createTemporaryWallet('clavis-check-' + Crypto.randomUUID(), words)
+        },
+        discard: clearTemporaryWallet,
+        empty,
+        async save (words) {
+          const slot = identity()
+          if (await restoreWallet(words, slot) !== slot) throw new Error('Invalid restore identity')
+        }
+      }
     }, setSnapshot)
     session.current = instance
     const subscription = AppState.addEventListener('change', next => {
@@ -103,12 +134,15 @@ function Account ({ userId, language, children }: Props) {
       session.current = null
       void instance.close()
     }
-  }, [userId, lock, createWallet, unlock])
+  }, [userId, lock, createWallet, unlock, getMnemonic, getSeedAndEntropyFromMnemonic,
+    getMnemonicFromEntropy, createTemporaryWallet, clearTemporaryWallet, restoreWallet, loadAddresses])
 
   const exposed: LocalWallet = {
     ...snapshot,
     open: async () => { await session.current?.open() },
-    lock: () => { void session.current?.lock() }
+    lock: () => { void session.current?.lock() },
+    backup: async () => await session.current?.backup() ?? null,
+    restore: async input => await session.current?.restore(input) ?? false
   }
   if (state.status === 'INITIALIZING' || state.status === 'REINITIALIZING') {
     exposed.status = 'loading'

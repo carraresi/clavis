@@ -1,6 +1,6 @@
 # Clavis mobile pilot
 
-**Development devices only.** This pilot tests the boundary between signing in to Clavis and opening a wallet on your phone. The account and the local wallet have separate access checks. The mobile app cannot receive funds, send payments or restore a wallet yet.
+**Development devices only.** This pilot tests the boundary between signing in to Clavis and opening a wallet on your phone. The account and the local wallet have separate access checks. Only a disposable Bitcoin regtest wallet can be backed up and restored on the native app. Receiving and sending real funds remain disabled.
 
 The app presents digital dollars first, then bitcoin and tokenised gold. All amounts on these screens are examples. Only the Bitcoin regtest module is configured in the native pilot. The [local payment tests](../payments/README.md) cover the other assets separately. There is no investment flow.
 
@@ -55,6 +55,16 @@ The pilot accepts `clavis-pilot://practice/pt-BR` or `clavis-pilot://practice/en
 
 Record device model, OS, build, language and outcome. Never include account identifiers, credentials, recovery words or private keys in test evidence.
 
-## Next milestone
+## Restore a disposable Bitcoin wallet
 
-Prove recovery on a second phone using a disposable wallet, including a run without the original device or Clerk. Compare known addresses and derivation paths, reject an altered backup, and verify that a failed restore leaves the existing wallet untouched. Only then connect the transfer screens to the isolated payment tests. Production deposits require a separate security review and release decision.
+Use two different phones and a Clerk development instance. Never use this format for money. The account gate and wallet backup protect different things. The device pilot still needs a development session. The independent process test below does not.
+
+1. On phone A create an empty test wallet. Unlock it and choose **Back up test wallet**. Approve the separate OS prompt. Write the first part and the wallet reference on one sheet. Write the second part on a different sheet. Keep the sheets separate. Do not copy either part to chat, cloud storage or a screenshot.
+2. On phone B sign in to the pilot. Choose **Restore test wallet** in an empty slot and enter the test reference and both parts. Confirm on the device. The pilot derives the first regtest address in a temporary wallet and compares its reference before storing the wallet. Restoring returns to a locked state.
+3. Verify fresh unlock and compare the reference across devices. Repeat with a wrong part and an incorrect reference. Check that an existing wallet cannot be overwritten and that moving the app to the background cancels the operation.
+
+### Backup format and limits
+
+Part A is WDK-encrypted entropy. Part B is its separate encryption key. Having both is sufficient to reconstruct the private material. This is not a threshold scheme. The short reference is a consistency check against the first Bitcoin regtest address. It is not an authentication factor. The prefixes identify the format only. They do not authenticate the source. Manual transcription is for engineering checks. Native memory, input methods and screen protection need independent review. JavaScript strings cannot be reliably erased.
+
+The tests exercise disposable WDK handlers and reject wrong credentials, corrupted copies, wrong references, interruptions and occupied slots. The [independent process test](../payments/recovery-process.spec.js) separately exercises Bitcoin and local token recovery with WDK Utils and a different in-memory format. It cannot import the phone codes. Neither test certifies hardware or third-party wallet compatibility.
