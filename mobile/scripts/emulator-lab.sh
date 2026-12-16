@@ -13,6 +13,12 @@ image='system-images;android-35;google_apis;x86_64'
 sdkmanager --install emulator platform-tools "$image" >/dev/null
 emulator="$sdk/emulator/emulator"
 test -x "$emulator"
+# The headless QEMU binary still links PulseAudio at startup even with
+# -no-audio. Install host libraries on the disposable Ubuntu runner only.
+sudo apt-get -o Acquire::Retries=3 update -qq
+sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
+  libpulse0 libegl-mesa0 libglu1-mesa libxcb-keysyms1 libx11-xcb1 libxkbcommon-x11-0 \
+  libxcb-cursor0 libxrandr2 libxcomposite1 libxcursor1 libxi6 libxtst6
 "$emulator" -version
 "$emulator" -accel-check
 ANDROID_AVD_HOME=$(mktemp -d "$RUNNER_TEMP/clavis-avd.XXXXXX")
