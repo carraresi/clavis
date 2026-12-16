@@ -81,8 +81,11 @@ export function Start ({ language, explore, login, recovery }: {
       <View style={{ width: '100%', aspectRatio: 340 / 226, maxWidth: 366, alignSelf: 'center' }}><WalletArt /></View>
       <View style={{ gap: 12 }}>
         <Heading>{pt ? 'Sua carteira Clavis' : 'Your Clavis wallet'}</Heading>
-        <Body>{pt ? 'A nova carteira começa do zero. O saldo e o histórico de testes ficam no simulador.' :
-          'Your new wallet starts at zero. Your practice balance and activity stay in the simulator.'}</Body>
+        <Body>{explore
+          ? (pt ? 'Teste a troca de celular, receba dólares digitais e envie um presente para um amigo. Tudo com saldo fictício.'
+            : 'Try switching phones, receiving digital dollars and sending a gift to a friend. All balances are fictional.')
+          : (pt ? 'Uma carteira nova começa do zero. Seu saldo e histórico de testes ficam no simulador.'
+            : 'A new wallet starts at zero. Your practice balance and activity stay in the simulator.')}</Body>
       </View>
     </View>
     <View style={{ gap: 10 }}>
@@ -107,8 +110,8 @@ export function Recovery ({ language, back }: { language: Language, back: () => 
     <Heading>{pt ? 'Troca de celular' : 'Changing phones'}</Heading>
     <Body>{pt ? 'Seu e-mail ou sua chave de acesso abre a conta Clavis. Para recuperar a carteira em outro celular, você também precisa de uma cópia de segurança.' :
       'Your email or passkey lets you sign in to Clavis. To restore the wallet on another phone, you also need a backup.'}</Body>
-    <Body>{pt ? 'A recuperação da carteira ainda está em desenvolvimento. Nunca envie suas palavras de recuperação a ninguém, nem mesmo à equipe da Clavis.' :
-      'Wallet recovery is still in development. Never share your recovery words with anyone, including the Clavis team.'}</Body>
+    <Body>{pt ? 'No piloto, a cópia tem duas partes. Guarde cada uma em um lugar diferente. Nunca compartilhe seus códigos com ninguém, nem com a equipe da Clavis.' :
+      'The pilot uses a two-part backup. Keep the parts in separate places. Never share your codes with anyone, including the Clavis team.'}</Body>
     <Action label={pt ? 'Voltar' : 'Back'} onPress={back}/>
   </Content>
 }

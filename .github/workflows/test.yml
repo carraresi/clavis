@@ -35,7 +35,19 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify Bitcoin Core for the disposable regtest
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          archive=bitcoin-31.1-x86_64-linux-gnu.tar.gz
+          curl --proto '=https' --proto-redir '=https' --fail --location --retry 2 --silent --show-error "https://bitcoincore.org/bin/bitcoin-core-31.1/$archive" --output "$archive"
+          echo "b80d9c3e04da78fb6f0569685673418cf686fadba9042d926d13fb87ff503f9e  $archive" | sha256sum --check -
+          tar -xzf "$archive" bitcoin-31.1/bin/bitcoind
+          echo "CLAVIS_REGTEST_BITCOIND=$RUNNER_TEMP/bitcoin-31.1/bin/bitcoind" >> "$GITHUB_ENV"
       - run: npm test
+      - run: node --experimental-strip-types --test ../scripts/rehearsal.spec.mjs
 
   browser:
     runs-on: ubuntu-24.04

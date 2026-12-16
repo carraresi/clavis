@@ -8,6 +8,13 @@ import solc from 'solc'
 
 const require = createRequire(import.meta.url)
 export const chainId = 31337
+const runningProviders = new WeakSet()
+
+// Two disposable Anvil instances can share a chain ID. Only a live provider
+// created below can participate in a local review.
+export function isLocalProvider (provider) {
+  return runningProviders.has(provider)
+}
 
 // Assign runtime code at two reserved local addresses. These contracts model
 // six-decimal transfers only. Neither contract is an asset issued by Tether.
@@ -103,18 +110,23 @@ export async function withLocalChain (check) {
         throw new Error('Unexpected local contract')
       }
     }
-    const provider = {
+    const provider = Object.freeze({
       async request ({ method, params }) {
         if (!method.startsWith('eth_')) throw new Error('Only ETH JSON-RPC is available to WDK')
         if (method === 'eth_sendRawTransaction') await checkNetwork()
         return rpc(method, params)
       }
-    }
-    await check({
-      provider,
-      grantLocalGas: address => rpc('anvil_setBalance', [address, '0xde0b6b3a7640000']),
-      fundData: token.fund
     })
+    runningProviders.add(provider)
+    try {
+      await check({
+        provider,
+        grantLocalGas: address => rpc('anvil_setBalance', [address, '0xde0b6b3a7640000']),
+        fundData: token.fund
+      })
+    } finally {
+      runningProviders.delete(provider)
+    }
   } finally {
     clearTimeout(timer)
     if (running) node.kill()
