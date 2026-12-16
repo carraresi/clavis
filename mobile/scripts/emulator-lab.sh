@@ -9,18 +9,39 @@ export ANDROID_SERIAL=emulator-5554
 test -c /dev/kvm
 sudo chown "$USER" /dev/kvm
 image='system-images;android-35;google_apis;x86_64'
-sdkmanager --install "$image" >/dev/null
+# Installing a system image does not guarantee that the emulator is installed.
+sdkmanager --install emulator platform-tools "$image" >/dev/null
+emulator="$sdk/emulator/emulator"
+test -x "$emulator"
+"$emulator" -version
+"$emulator" -accel-check
+ANDROID_AVD_HOME=$(mktemp -d "$RUNNER_TEMP/clavis-avd.XXXXXX")
+export ANDROID_AVD_HOME
 echo no | avdmanager create avd --name clavis_lab --package "$image" --device pixel_6
-emulator -avd clavis_lab -port 5554 -no-window -no-boot-anim -no-audio -no-snapshot \
-  -gpu swiftshader_indirect -camera-back none -camera-front none > "$RUNNER_TEMP/avd.log" 2>&1 &
+"$emulator" -list-avds | grep -Fx clavis_lab
+adb start-server
+if adb devices | grep -q "^$ANDROID_SERIAL[[:space:]]"; then
+  echo 'The test serial is already in use.' >&2
+  exit 1
+fi
+
+# Keep startup diagnostics separate from the app, credentials and wallet.
+log="$RUNNER_TEMP/avd.log"
+"$emulator" -avd clavis_lab -port 5554 -no-window -no-boot-anim -no-audio -no-snapshot \
+  -accel on -gpu swiftshader -cores 2 -memory 2048 -camera-back none -camera-front none \
+  > "$log" 2>&1 &
 pid=$!
-trap 'kill "$pid" || true' EXIT
-timeout 120 adb wait-for-device
-for i in {1..90}; do
-  if adb shell getprop sys.boot_completed | grep -q '1'; then break; fi
+trap 'kill "$pid" 2>/dev/null || true' EXIT
+deadline=$((SECONDS + 240))
+until timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -x 1 >/dev/null; do
+  if ! kill -0 "$pid" 2>/dev/null || (( SECONDS >= deadline )); then
+    echo 'Android emulator failed to boot before app installation.' >&2
+    tail -n 80 "$log" >&2
+    exit 1
+  fi
   sleep 2
 done
-adb shell getprop sys.boot_completed | grep -q '1'
+adb emu avd name | tr -d '\r' | grep -Fx clavis_lab
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 adb install dist/lab/Clavis-Lab.apk
