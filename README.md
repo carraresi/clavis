@@ -34,6 +34,8 @@ A website embedding Clavis can use the five completion flags to resume practice 
 
 ## Project status
 
+The [mobile pilot](mobile/README.md) separates email or passkey sign-in from device verification and a local WDK wallet. You can review the screens in both languages without credentials. Payments and recovery remain disabled.
+
 The [WDK payments experiment](payments/README.md) runs separately from the simulator. It tests recovery and signed transfers with disposable keys, a local chain and an offline Bitcoin client. It cannot accept deposits. Its scope is sending, receiving and recovering access. No investment features are planned for the payments app.
 
 [Roadmap](docs/roadmap.md) · [Field test](docs/field-test.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)

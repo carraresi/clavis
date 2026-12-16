@@ -62,3 +62,38 @@ jobs:
           name: Layout
           path: dist/layout/*.png
           retention-days: 7
+
+  mobile:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_OFFLINE: '1'
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run wdk:bundle
+      - run: npm run check
+      - run: npm test
+      - run: npm run preview
+      - run: npm run bundle:check
+      - run: npm install --ignore-scripts --no-save --package-lock=false playwright-core@1.58.2
+        working-directory: .
+      - run: node scripts/pilot.mjs
+        working-directory: .
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: Clavis-mobile-review
+          path: mobile/dist/review/
+          if-no-files-found: error
+          retention-days: 7

@@ -36,6 +36,6 @@ Only the SDK controls keys and signs wallet payments. Solidity, OpenZeppelin and
 4. **Receive and send a test payment.** Start with digital dollars. Show the network, QR and copyable address. Confirm the recipient, amount, fee asset and total before signing. Handle the case where the recipient has no native fee balance. Distinguish pending, failed and confirmed. Reconcile a timeout by transaction ID before allowing a retry. Add a Bitcoin regtest node and the test gold asset next.
 5. **Decide on real networks.** Compare actual deposits and withdrawals supported by users’ counterparties, network costs, token identity, recovery compatibility and availability in the pilot region. Validate the issuer’s exact contract on each chain. Leave production disabled until the native recovery drill, security review, independent retest and release controls are complete.
 
-The current implementation covers the engineering checks above. Native authentication, device storage and verified handoff remain work for the pilot.
+The current implementation covers the engineering checks above. The [mobile pilot](../mobile/README.md) adds the account and device gates. Physical device checks and verified app links are pending.
 
 [Bitcoin module](https://docs.wdk.tether.io/sdk/wallet-modules/wallet-btc/) · [EVM transfers](https://docs.wdk.tether.io/sdk/wallet-modules/wallet-evm/guides/transfer-tokens/) · [WDK Utils](https://docs.wdk.tether.io/tools/wdk-utils/configuration/) · [React Native quickstart](https://docs.wdk.tether.io/start-building/react-native-quickstart/)

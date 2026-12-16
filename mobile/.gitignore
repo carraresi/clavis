@@ -1,0 +1,14 @@
+.expo/
+.wdk/
+.wdk-bundle/
+wdk/generated/
+android/
+ios/
+dist/
+*.jks
+*.keystore
+*.p8
+*.p12
+*.mobileprovision
+*.entitlements
+*.tsbuildinfo
