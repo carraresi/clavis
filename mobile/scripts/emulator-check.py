@@ -21,18 +21,44 @@ def public_screen():
         adb('shell', 'rm', '-f', path)
 
 
+# Log only fixed, non-sensitive milestones. Never publish the view hierarchy,
+# arbitrary strings from the app, screenshots or Android logs.
+states = {
+    'Test recovery': 'start', 'Testar recuperação': 'start',
+    'Checking for a wallet on this device…': 'checking',
+    'Verificando a carteira neste aparelho…': 'checking',
+    'Wallet unavailable': 'unavailable', 'Carteira indisponível': 'unavailable',
+    'Your test wallet': 'new', 'Sua carteira de teste': 'new',
+    'Wallet locked': 'locked', 'Carteira bloqueada': 'locked',
+    'Test wallet unlocked': 'unlocked', 'Carteira de teste aberta': 'unlocked',
+    'We couldn’t open the wallet. Please try again.': 'opening failed',
+    'Não foi possível abrir a carteira. Tente de novo.': 'opening failed',
+    'Verification cancelled. Please try again.': 'cancelled',
+    'Verificação cancelada. Tente de novo quando quiser.': 'cancelled',
+}
+
+
 def wait_label(*labels):
-    for _ in range(10):
+    seen = set()
+    deadline = time.monotonic() + 65
+    while time.monotonic() < deadline:
         try:
             tree = public_screen()
         except (ValueError, ET.ParseError, subprocess.SubprocessError):
             time.sleep(1)
             continue
         for node in tree.iter('node'):
+            for value in (node.get('text'), node.get('content-desc')):
+                if value in states and states[value] not in seen:
+                    seen.add(states[value])
+                    print('Observed public state:', states[value], flush=True)
             if node.get('text') in labels or node.get('content-desc') in labels:
                 print('Rendered', labels[0], flush=True)
                 return [int(n) for n in re.findall(r'\d+', node.get('bounds'))]
         time.sleep(1)
+    process = subprocess.run(['adb', 'shell', 'pidof', 'com.rodrigocarraresi.clavis.pilot.offline'],
+                             capture_output=True, timeout=10, check=False)
+    print('Offline lab process still running:', process.returncode == 0, flush=True)
     raise RuntimeError('Missing public screen ' + labels[0])
 
 
@@ -56,12 +82,15 @@ if (os.getenv('GITHUB_ACTIONS') != 'true' or os.getenv('ANDROID_SERIAL') != 'emu
         or adb('emu', 'avd', 'name').splitlines()[0] != b'clavis_lab'):
     raise RuntimeError('Use only the new CI emulator')
 
-tap('Test recovery', 'Testar recuperação')
-wait_label('Create test wallet', 'Criar carteira de teste')
-wait_label('Restore test wallet', 'Recuperar carteira de teste')
 # Set a single-use lock only on this new test device and discard it with the AVD.
 pin = str(100000 + secrets.randbelow(900000))
 adb('shell', 'locksettings', 'set-pin', pin)
+# Match the physical-device checklist: establish the emulator lock before
+# the app first opens its secure storage. Keep confirmation checks intact.
+time.sleep(1)
+tap('Test recovery', 'Testar recuperação')
+wait_label('Create test wallet', 'Criar carteira de teste')
+wait_label('Restore test wallet', 'Recuperar carteira de teste')
 tap('Create test wallet', 'Criar carteira de teste')
 confirm(pin)
 wait_label('Test wallet unlocked', 'Carteira de teste aberta')
