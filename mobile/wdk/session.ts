@@ -3,7 +3,7 @@ import { makeTestBackup, restoreTestBackup, validBackup, type RecoveryIO, type T
 /** The JS gate owns access to one device's offline regtest wallet only. */
 export type WalletStatus = 'loading' | 'new' | 'locked' | 'authenticating' | 'ready' | 'error'
 export type WalletError = 'cancelled' | 'failed' | 'unavailable' | null
-export type WalletSnapshot = { status: WalletStatus; error: WalletError }
+export type WalletSnapshot = { status: WalletStatus; error: WalletError; restored?: true }
 
 export interface LocalWallet extends WalletSnapshot {
   open: () => Promise<void>
@@ -38,12 +38,12 @@ export function startSession (ops: Operations, update: (next: WalletSnapshot) =>
   let busy = false
   let status: WalletStatus = 'loading'
 
-  function show (next: WalletStatus, error: WalletError = null) {
+  function show (next: WalletStatus, error: WalletError = null, restored = false) {
     status = next
-    if (alive) update({ status, error })
+    if (alive) update(restored && next === 'locked' ? { status, error, restored: true } : { status, error })
   }
 
-  function reset (reason: WalletError = null) {
+  function reset (reason: WalletError = null, afterRestore = false) {
     const turn = ++epoch
     deferred = false
     show('loading')
@@ -56,7 +56,7 @@ export function startSession (ops: Operations, update: (next: WalletSnapshot) =>
         return
       }
       const exists = await ops.exists()
-      if (alive && turn === epoch) show(exists ? 'locked' : 'new', reason)
+      if (alive && turn === epoch) show(exists ? 'locked' : 'new', reason, afterRestore)
     }).catch(() => {
       if (alive && turn === epoch) show('error', 'failed')
     })
@@ -103,7 +103,7 @@ export function startSession (ops: Operations, update: (next: WalletSnapshot) =>
   }
 
   async function confirmRestoredWallet () {
-    const locking = reset()
+    const locking = reset(null, true)
     const turn = epoch
     await locking
     return alive && turn === epoch && status === 'locked'

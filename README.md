@@ -34,7 +34,9 @@ A website embedding Clavis can use the five completion flags to resume practice 
 
 ## Project status
 
-The [mobile pilot](mobile/README.md) separates email or passkey sign-in from device verification and a local WDK wallet. You can review the screens in both languages without credentials. The native app can back up and restore a disposable Bitcoin regtest wallet. The screen review lets you practise sending and receiving. Payments with the device wallet remain disabled.
+**[Clavis Lab for Android](mobile/README.md#try-clavis-lab-on-android)** lets you practise changing phones without an internet connection. Restore a disposable WDK test wallet on a second phone with two QR codes or a paper backup. Never use real funds.
+
+The [mobile account pilot](mobile/README.md) separates email or passkey sign-in from device verification and a local WDK wallet. You can review the screens in both languages without credentials. The native app can back up and restore a disposable Bitcoin regtest wallet. The screen review lets you practise sending and receiving. Payments with the device wallet remain disabled.
 
 The [WDK payments experiment](payments/README.md) runs separately from the simulator. It tests recovery and signed transfers with disposable keys, a local token network and a disposable Bitcoin regtest node in CI. It cannot accept deposits. Its scope is sending, receiving and recovering access. No investment features are planned for the payments app.
 

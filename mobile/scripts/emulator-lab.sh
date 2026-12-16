@@ -2,6 +2,7 @@
 # Only a new, disposable Android virtual device on a GitHub-hosted runner.
 set -euo pipefail
 test "${GITHUB_ACTIONS:-}" = true
+(cd dist/lab && sha256sum --check SHA256SUMS)
 sdk="$ANDROID_HOME"
 export PATH="$sdk/cmdline-tools/latest/bin:$sdk/emulator:$sdk/platform-tools:$PATH"
 export ANDROID_SERIAL=emulator-5554
@@ -25,5 +26,5 @@ adb shell wm dismiss-keyguard
 adb install dist/lab/Clavis-Lab.apk
 id=com.rodrigocarraresi.clavis.pilot.offline
 adb shell am start -W -n "$id/.MainActivity"
-# Exercise only public labels. Never collect account screens, codes or key material.
+# Use only a disposable wallet. Never capture account screens, backup codes or key material.
 python3 scripts/emulator-check.py

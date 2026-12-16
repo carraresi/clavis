@@ -135,14 +135,27 @@ test('occupied, incomplete or unreadable slots are never replaced, even during a
 
 async function sessionFor (device, authenticate, lock = async () => {}) {
   const states = []
+  const snapshots = []
   const session = startSession({
     foreground, lock, unlock: async () => {},
     exists: async () => !(await device.io.empty()), authenticate,
     recovery: device.io
-  }, state => states.push(state.status))
+  }, state => { states.push(state.status); snapshots.push(state) })
   await session.initial
-  return { session, states }
+  return { session, states, snapshots }
 }
+
+test('the success notice belongs only to a verified, newly locked restore', async () => {
+  const record = await makeTestBackup(phone(WDK.getRandomSeedPhrase(12)).io, foreground)
+  const { session, snapshots } = await sessionFor(phone(null), async () => null)
+  assert.equal(await session.restore(record), true)
+  assert.deepEqual(snapshots.filter(s => s.restored), [{ status: 'locked', error: null, restored: true }])
+  await session.open()
+  await session.lock()
+  assert.equal(snapshots.at(-1).restored, undefined)
+  assert.equal(snapshots.filter(s => s.restored).length, 1)
+  await session.close()
+})
 
 test('malformed recovery fields never prompt and an approval applies only to the original codes', async () => {
   const record = await makeTestBackup(phone(WDK.getRandomSeedPhrase(12)).io, foreground)
@@ -173,9 +186,10 @@ test('a late storage error locks and rechecks the slot before allowing another r
     throw new Error('late SDK error')
   }
   let locks = 0
-  const { session, states } = await sessionFor(device, async () => null, async () => { locks++ })
+  const { session, states, snapshots } = await sessionFor(device, async () => null, async () => { locks++ })
   assert.equal(await session.restore(record), false)
   assert.equal(locks, 2)
+  assert.ok(!snapshots.some(s => s.restored))
   assert.equal(states.at(-1), 'locked')
   assert.equal(await session.restore(record), false)
   assert.equal(device.calls.filter(call => call === 'save').length, 1)

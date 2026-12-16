@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, View } from 'react-native'
+import { ActivityIndicator, Platform, View } from 'react-native'
 import { usePreventScreenCapture } from 'expo-screen-capture'
 import { AccountGate, type Account } from './auth/AccountGate'
 import { useLocalWallet, WalletProvider } from './wdk'
@@ -40,7 +40,7 @@ export function LocalAccess ({ language, onBack }: { language: Language, onBack:
 }
 
 function DeviceAccess ({ account, language, onBack }: { account?: Account, language: Language, onBack?: () => void }) {
-  const { status, error, open, lock } = useLocalWallet()
+  const { status, error, open, lock, restored } = useLocalWallet()
   const t = (pt: string, en: string) => language === 'pt-BR' ? pt : en
   const { active } = usePalette()
   const [enrolment, setEnrolment] = useState<'idle' | 'pending' | 'confirmed' | 'failed'>('idle')
@@ -114,8 +114,8 @@ function DeviceAccess ({ account, language, onBack }: { account?: Account, langu
     // Retry only the local lookup. Creating a wallet needs a separate choice.
     return <Content>
       <Heading>{t('Carteira indisponível', 'Wallet unavailable')}</Heading>
-      <Body>{t('Não foi possível verificar a carteira neste aparelho. Desbloqueie o aparelho e tente de novo.',
-        'We couldn’t check the wallet on this device. Unlock your device and try again.')}</Body>
+      <Body>{t('Desbloqueie o celular e tente de novo. Se o problema continuar, feche e abra o aplicativo sem apagar os dados.',
+        'Unlock your phone and try again. If the problem persists, close and reopen the app without clearing its data.')}</Body>
       <Action label={t('Tentar de novo', 'Try again')} onPress={lock} disabled={enrolling} />
       {exit}
     </Content>
@@ -123,7 +123,10 @@ function DeviceAccess ({ account, language, onBack }: { account?: Account, langu
 
   const creating = status === 'new'
   const notice = error === 'unavailable'
-    ? t('Configure o bloqueio de tela ou a biometria nos ajustes do aparelho e tente de novo.',
+    ? Platform.OS === 'android' && Platform.Version < 30
+      ? t('No Android 10, você precisa de biometria forte. Verifique as opções de segurança do celular.',
+        'Android 10 requires strong biometrics. Check your phone’s security settings.')
+      : t('Configure o bloqueio de tela ou a biometria nos ajustes do aparelho e tente de novo.',
       'Set up a screen lock or biometrics in your device settings and try again.')
     : error === 'cancelled'
       ? t('Verificação cancelada. Tente de novo quando quiser.', 'Verification cancelled. You can try again at any time.')
@@ -132,8 +135,10 @@ function DeviceAccess ({ account, language, onBack }: { account?: Account, langu
         : null
   return <Content>
     <Icon name={creating ? 'wallet' : 'lock'} color={active} size={42} />
-    <Heading>{creating ? t('Sua carteira de teste', 'Your test wallet') : t('Carteira bloqueada', 'Wallet locked')}</Heading>
-    <Body>{creating
+    <Heading>{restored ? t('Carteira recuperada', 'Wallet restored') :
+      creating ? t('Sua carteira de teste', 'Your test wallet') : t('Carteira bloqueada', 'Wallet locked')}</Heading>
+    <Body>{restored ? t('A referência confere. A carteira está bloqueada neste celular. Desbloqueie para concluir o teste.',
+      'The reference matches. Your wallet is locked on this phone. Unlock it to finish the test.') : creating
       ? t('Confirme sua identidade para criar uma carteira neste aparelho. Use apenas para testes. Nunca envie dinheiro real.',
         'Verify your identity to create a wallet on this device. Only use it for testing. Never send real money.')
       : t('Confirme sua identidade neste aparelho para abrir a carteira de teste.',

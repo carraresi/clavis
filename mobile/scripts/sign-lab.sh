@@ -26,7 +26,7 @@ grep -F "package: name='com.rodrigocarraresi.clavis.pilot.offline'" "$temporary/
 grep -F "sdkVersion:'29'" "$temporary/badging"
 grep -F "android.permission.CAMERA" permissions.txt
 grep -F "android.permission.USE_BIOMETRIC" permissions.txt
-if grep -Eq 'android.permission.(INTERNET|RECORD_AUDIO|SYSTEM_ALERT_WINDOW|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE)' permissions.txt; then
+if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|RECORD_AUDIO|SYSTEM_ALERT_WINDOW|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE)' permissions.txt; then
   echo 'Unexpected permission' >&2
   exit 1
 fi

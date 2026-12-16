@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AppState, KeyboardAvoidingView, Platform, Text, TextInput, View, useWindowDimensions } from 'react-native'
 import { Camera, CameraView } from 'expo-camera'
 import { randomUUID } from 'expo-crypto'
@@ -90,16 +90,21 @@ export function DeviceRecovery ({ language, mode, onBack }: Props) {
     }
   }, [])
   useEffect(() => { if (!eligible) clear() }, [eligible])
-  useEffect(() => {
-    if (step === 'start') return
-    // Each displayed part and each scan expires. WDK rejects suspended prompts.
+  // Only accepted manual edits renew the inactivity window. Each displayed
+  // part and camera view keeps its own fixed deadline, even on a re-render.
+  const manualInput = step === 'manual' ? input : null
+  const restoring = step === 'review' && busy
+  useLayoutEffect(() => {
+    if (step === 'start' || restoring) return
     const timeout = setTimeout(() => {
-      if (!active.current) return
+      // A tap can start the OS prompt before the busy state is committed.
+      // The session still invalidates the operation on background or logout.
+      if (!active.current || (step === 'review' && working.current)) return
       clear()
       fail('expired')
     }, 120000)
     return () => clearTimeout(timeout)
-  }, [step, second])
+  }, [step, second, manualInput, restoring])
 
   async function perform (operation: 'display'|'paper'|'restore'|'scan') {
     if (!eligible || working.current || AppState.currentState !== 'active') return
@@ -167,7 +172,7 @@ export function DeviceRecovery ({ language, mode, onBack }: Props) {
         onChangeText={text => {
           const updated = manual(name, text)
           if (updated === undefined) { fail('entry'); return }
-          setInput(previous => ({ ...previous, [name]: updated }))
+          setInput(previous => previous[name] === updated ? previous : { ...previous, [name]: updated })
           fail(null)
         }}
         style={{ color: c.ink, borderWidth: 1, borderColor: c.line, padding: 12, borderRadius: 14,

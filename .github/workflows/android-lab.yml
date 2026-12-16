@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: lab-${{ github.ref }}
+  group: android-device-checks-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   apk:
@@ -66,6 +66,18 @@ jobs:
           compression-level: 0
           if-no-files-found: error
           retention-days: 14
-      - name: Install and start on a clean emulator
-        timeout-minutes: 10
+  emulator:
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: Clavis-Lab-Android
+          path: mobile/dist/lab/
+      - name: Verify the APK and exercise a fresh Android screen lock
+        working-directory: mobile
         run: bash scripts/emulator-lab.sh
