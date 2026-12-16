@@ -23,11 +23,14 @@ For an offline copy, run `npm run build` and open `dist/Clavis.html`. The file i
 1. Open Rodrigo’s bitcoin gift. Your starting balance of US$950 rises to US$1,000.
 2. Select **Send** and try both sides of the invitation. You can cancel until Ana accepts. No message is sent.
 3. Select **Invest**, skip ahead 30 days and withdraw. Check **Activity** to see how the balance changed.
-4. Open **Security** and choose who the plan is for. Try the recovery exercise with a separate fictional wallet or see an example of a written plan.
+4. Open **Security** and try the recovery exercise with a separate fictional wallet.
+5. Open **My exercises** and prepare a backup plan for yourself, a family or a business. Mark anything you still need to test. Download the checklist to take away.
 
-The demo keeps its balances and activity in memory. Reloading starts a new session. It remembers your language choice when browser storage is available.
+The standalone demo keeps its balances and activity in memory. Reloading starts a new session. It remembers your language choice when browser storage is available.
 
-**Security** includes an optional link to Rodrigo Carraresi’s consulting enquiry form. Opening the link takes you to the website in the selected language, with a personal, family or business enquiry selected. That step requires an internet connection. No account data, balances or activity are attached. A visitor can do every exercise without opening the website.
+A website embedding Clavis can use the five completion flags to resume practice and show a fixed gift invitation. The portable edition works offline without sharing, authentication or analytics.
+
+**Security** and the backup plan include an optional link to Rodrigo Carraresi’s consulting enquiry form. Opening the link takes you to the website in the selected language, with a personal, family or business enquiry selected. That step requires an internet connection. No account data, balances or activity are attached. A visitor can do every exercise without opening the website.
 
 ## Project status
 

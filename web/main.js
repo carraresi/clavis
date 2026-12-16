@@ -1,5 +1,5 @@
-import { startWallet, changeWallet } from './wallet.js';
-import { renderWallet } from './mobile.js';
+import { startJourney, stepJourney } from './journey.js';
+import { renderJourney } from './journey-view.js';
 
 const localeKey = 'clavis.wallet.language';
 function language() {
@@ -10,14 +10,14 @@ function language() {
   return /^pt(?:-|$)/i.test(navigator.language) ? 'pt-BR' : 'en';
 }
 
-let wallet = startWallet();
+let wallet = startJourney();
 const preferences = {
   locale: language(),
   dark: matchMedia('(prefers-color-scheme: dark)').matches,
 };
 
 function redraw() {
-  const { title, header, exercise, footer } = renderWallet(wallet, preferences);
+  const { title, header, exercise, footer } = renderJourney(wallet, preferences);
   document.title = title;
   document.documentElement.lang = preferences.locale;
   document.documentElement.dataset.theme = preferences.dark ? 'dark' : 'light';
@@ -45,7 +45,7 @@ document.addEventListener('click', event => {
   else if (changeLanguage) {
     preferences.locale = action;
     try { localStorage.setItem(localeKey, action); } catch { /* Keep it in memory instead. */ }
-  } else wallet = changeWallet(wallet, action);
+  } else wallet = stepJourney(wallet, action);
 
   redraw();
   if (previous.page !== wallet.page || previous.lesson?.screen !== wallet.lesson?.screen) {
@@ -59,6 +59,7 @@ document.addEventListener('click', event => {
     : controls.find(item => item.dataset.action === action)
       ?? controls.find(item => ['confirm', 'withdraw'].includes(item.dataset.action));
   focus?.focus({ preventScroll: true });
+  if (action.startsWith('answer-')) document.querySelector('.plan-result')?.scrollIntoView({block: 'start'});
   if (previous.lesson !== wallet.lesson) {
     document.querySelector('[role="status"]')?.scrollIntoView({ block: 'nearest' });
   }

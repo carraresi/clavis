@@ -8,6 +8,12 @@ The current release uses fictional balances for native bitcoin, USDT and tokeniz
 
 Run the [field test](field-test.md) in both languages. Revise any screen that makes people think a wallet label, email code or support agent can restore the keys in this scenario. Publish an anonymized summary of the confusing steps.
 
+### Backlog for the workshop
+
+Use fictional cards for people, devices and backup locations. Remove one card at a time. Can the family still recover its savings? Can the team still make payroll? Record what needs testing for each purpose. Run this exercise offline with made-up labels and no personal data.
+
+The [SERECOLIPRINGO specification by GRIFORTIS](https://github.com/GRIFORTIS/serecolipringo/blob/5378142838c5cd6bc74f45e186139e2227df3217/SPEC.md) inspired the separate questions and the explicit “Not sure” option. The current three-question checklist is an original teaching exercise. It does not implement the full framework or certify a wallet.
+
 ## 2. Try recovery with test funds
 
 Keep this experiment separate from the simulator. Use a disposable development wallet on a Bitcoin test network and mock tokens on a local Ethereum network. Keep the two environments easy to tell apart.
