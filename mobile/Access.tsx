@@ -30,7 +30,16 @@ export function Access (props: Props) {
   )
 }
 
-function DeviceAccess ({ account, language }: { account: Account, language: Language }) {
+// The device-only APK has its own Android application ID and no network permission.
+// It never constructs a Clerk identity or opens an existing account wallet.
+export function LocalAccess ({ language, onBack }: { language: Language, onBack: () => void }) {
+  usePreventScreenCapture('clavis-device')
+  return <WalletProvider userId="offline-lab-v1" language={language}>
+    <DeviceAccess language={language} onBack={onBack}/>
+  </WalletProvider>
+}
+
+function DeviceAccess ({ account, language, onBack }: { account?: Account, language: Language, onBack?: () => void }) {
   const { status, error, open, lock } = useLocalWallet()
   const t = (pt: string, en: string) => language === 'pt-BR' ? pt : en
   const { active } = usePalette()
@@ -39,10 +48,15 @@ function DeviceAccess ({ account, language }: { account: Account, language: Lang
   useEffect(() => { setRecovery(null) }, [status])
   const inFlight = useRef(false)
   const enrolling = enrolment === 'pending'
-  const hasPasskey = account.hasPasskey || enrolment === 'confirmed'
+  const hasPasskey = account?.hasPasskey || enrolment === 'confirmed'
 
   // The account gate hides the wallet and handles retry if revocation fails.
-  const signOut = () => account.signOut().catch(() => {})
+  const signOut = () => {
+    if (account) return account.signOut().catch(() => {})
+    lock()
+    onBack?.()
+  }
+  const exitLabel = account ? t('Sair da conta', 'Sign out') : t('Voltar ao início', 'Back to start')
 
   async function verifyDevice () {
     if (inFlight.current) return
@@ -53,7 +67,7 @@ function DeviceAccess ({ account, language }: { account: Account, language: Lang
   }
 
   async function enrol () {
-    if (inFlight.current) return
+    if (inFlight.current || !account) return
     inFlight.current = true
     setEnrolment('pending')
     try {
@@ -75,18 +89,18 @@ function DeviceAccess ({ account, language }: { account: Account, language: Lang
       <Heading>{t('Carteira de teste aberta', 'Test wallet unlocked')}</Heading>
       <Body>{t('Esta carteira usa uma rede de teste do Bitcoin. Os pagamentos ficam desativados até validarmos a recuperação em dois aparelhos.',
         'This wallet uses a Bitcoin test network. Payments stay disabled until we verify recovery across two phones.')}</Body>
-      <Action label={t('Criar cópia de segurança', 'Back up test wallet')} onPress={() => setRecovery('backup')}/>
-      <Body>{t('Para testar a recuperação, use outro celular com o aplicativo do piloto. Na tela de criação, escolha “Recuperar carteira de teste”.',
-        'To test recovery, use another phone with the pilot app. Choose “Restore test wallet” on the setup screen.')}</Body>
+      <Action label={t('Transferir ou criar cópia', 'Transfer or back up')} onPress={() => setRecovery('backup')}/>
+      <Body>{t('No outro celular, abra o mesmo aplicativo e escolha “Recuperar carteira de teste”. Confira a referência nos dois aparelhos.',
+        'On the other phone, open the same app and choose “Restore test wallet”. Compare the reference on both devices.')}</Body>
       <Body>{hasPasskey ? t('Sua chave de acesso protege a entrada na conta. Guarde a cópia da carteira separadamente.',
-        'Your passkey protects account sign-in. Store the wallet backup separately.') : t('Guarde os dois códigos em locais separados.',
-        'Store the two codes separately.')}</Body>
+        'Your passkey protects account sign-in. Store the wallet backup separately.') : t('Não fotografe os códigos. Se fizer uma cópia em papel, guarde as partes em locais separados.',
+        'Never photograph the codes. If you write them down, store the two parts separately.')}</Body>
       <Action quiet label={t('Bloquear carteira', 'Lock wallet')} onPress={lock}/>
-      <Action quiet label={t('Sair da conta', 'Sign out')} onPress={signOut}/>
+      <Action quiet label={exitLabel} onPress={signOut}/>
     </Content>
   }
 
-  const exit = <Action quiet label={t('Sair da conta', 'Sign out')} onPress={signOut} disabled={enrolling} />
+  const exit = <Action quiet label={exitLabel} onPress={signOut} disabled={enrolling} />
   if (status === 'loading' || status === 'authenticating') {
     return <Content>
       <ActivityIndicator size="large" color={active} />
@@ -134,7 +148,7 @@ function DeviceAccess ({ account, language }: { account: Account, language: Lang
         'Already have pilot codes? Restore before creating another wallet. Never enter recovery words from a real wallet here.')
       : t('A carteira fica protegida neste aparelho. Abra a carteira para criar uma cópia de segurança.',
         'Your wallet is protected on this device. Unlock it to create a backup.')}</Body>
-    {account.passkeysEnabled && !hasPasskey &&
+    {account?.passkeysEnabled && !hasPasskey &&
       <Action quiet disabled={enrolling} onPress={enrol}
         label={enrolling ? t('Aguardando confirmação…', 'Waiting for confirmation…')
           : t('Criar chave de acesso para a conta', 'Create a passkey for your account')} />}

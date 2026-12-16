@@ -1,4 +1,4 @@
-import { makeTestBackup, restoreTestBackup, type RecoveryIO, type TestBackup } from './recovery.ts'
+import { makeTestBackup, restoreTestBackup, validBackup, type RecoveryIO, type TestBackup } from './recovery.ts'
 
 /** The JS gate owns access to one device's offline regtest wallet only. */
 export type WalletStatus = 'loading' | 'new' | 'locked' | 'authenticating' | 'ready' | 'error'
@@ -102,23 +102,40 @@ export function startSession (ops: Operations, update: (next: WalletSnapshot) =>
     }
   }
 
+  async function confirmRestoredWallet () {
+    const locking = reset()
+    const turn = epoch
+    await locking
+    return alive && turn === epoch && status === 'locked'
+  }
+
   async function recover<T> (expected: 'ready' | 'new', task: (io: RecoveryIO, current: () => boolean) => Promise<T>) {
     if (!alive || busy || status !== expected || !ops.foreground()) return null
     busy = true
     const turn = ++epoch
     const current = () => alive && turn === epoch && status === expected && ops.foreground()
     let result: T | null = null
+    let saving = false
     try {
       if (await ops.authenticate() || !current()) return null
       await serial(async () => {
         if (!current() || await ops.exists() !== (expected === 'ready') || !current()) return
-        result = await task(ops.recovery, current)
+        result = await task({
+          ...ops.recovery,
+          async save (words) {
+            saving = true
+            await ops.recovery.save(words)
+          }
+        }, current)
       })
       if (!current()) return null
       // A restore cannot grant a session, even immediately after the OS check.
-      if (expected === 'new' && result) await reset()
+      if (saving && !await confirmRestoredWallet()) return null
       return result
     } catch {
+      // A failed SDK call may have already committed the Keychain writes.
+      // Recheck the slot under lock before offering creation or restore again.
+      if (saving && alive && turn === epoch) await reset('failed')
       // The native UI handles a generic error. Never echo an SDK error to it.
       return null
     } finally {
@@ -132,8 +149,10 @@ export function startSession (ops: Operations, update: (next: WalletSnapshot) =>
     open,
     backup: () => recover('ready', makeTestBackup),
     restore: async (input: TestBackup) => {
+      const candidate = { ...input }
+      if (!validBackup(candidate)) return false
       const ok = await recover('new', async (io, current) => {
-        await restoreTestBackup(io, input, current)
+        await restoreTestBackup(io, candidate, current)
         return true
       })
       return ok === true

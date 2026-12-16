@@ -133,16 +133,66 @@ test('occupied, incomplete or unreadable slots are never replaced, even during a
   }
 })
 
-async function sessionFor (device, authenticate) {
+async function sessionFor (device, authenticate, lock = async () => {}) {
   const states = []
   const session = startSession({
-    foreground, lock: async () => {}, unlock: async () => {},
+    foreground, lock, unlock: async () => {},
     exists: async () => !(await device.io.empty()), authenticate,
     recovery: device.io
   }, state => states.push(state.status))
   await session.initial
   return { session, states }
 }
+
+test('malformed recovery fields never prompt and an approval applies only to the original codes', async () => {
+  const record = await makeTestBackup(phone(WDK.getRandomSeedPhrase(12)).io, foreground)
+  const device = phone(null)
+  let prompts = 0
+  const { session } = await sessionFor(device, async () => {
+    prompts++
+    record.reference = other(record.reference)
+    return null
+  })
+  for (const field of ['copy', 'key', 'reference']) {
+    const invalid = { ...record, [field]: [record[field]] }
+    assert.equal(validBackup(invalid), false)
+    assert.equal(await session.restore(invalid), false)
+  }
+  assert.equal(prompts, 0)
+  assert.equal(await session.restore(record), true)
+  assert.equal(prompts, 1)
+  await session.close()
+})
+
+test('a late storage error locks and rechecks the slot before allowing another restore', async () => {
+  const record = await makeTestBackup(phone(WDK.getRandomSeedPhrase(12)).io, foreground)
+  const device = phone(null)
+  const save = device.io.save
+  device.io.save = async words => {
+    await save(words)
+    throw new Error('late SDK error')
+  }
+  let locks = 0
+  const { session, states } = await sessionFor(device, async () => null, async () => { locks++ })
+  assert.equal(await session.restore(record), false)
+  assert.equal(locks, 2)
+  assert.equal(states.at(-1), 'locked')
+  assert.equal(await session.restore(record), false)
+  assert.equal(device.calls.filter(call => call === 'save').length, 1)
+  await session.close()
+})
+
+test('a restore is not reported as successful when the final lock fails', async () => {
+  const record = await makeTestBackup(phone(WDK.getRandomSeedPhrase(12)).io, foreground)
+  let locks = 0
+  const { session, states } = await sessionFor(phone(null), async () => null, async () => {
+    if (++locks === 2) throw new Error('lock failed')
+  })
+  assert.equal(await session.restore(record), false)
+  assert.equal(states.at(-1), 'error')
+  assert.ok(!states.includes('ready'))
+  await session.close()
+})
 
 test('backup requires new device approval and a successful restore always locks', async () => {
   const a = phone(WDK.getRandomSeedPhrase(12))

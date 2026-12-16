@@ -27,8 +27,12 @@ function requireValid (ok: unknown): asserts ok {
   if (!ok) throw new Error('Test wallet verification failed')
 }
 
-export function validBackup (input: TestBackup) {
-  return copyPattern.test(input.copy) && keyPattern.test(input.key) && referencePattern.test(input.reference)
+export function validBackup (input: unknown): input is TestBackup {
+  if (!input || typeof input !== 'object') return false
+  const { copy, key, reference } = input as Partial<TestBackup>
+  return typeof copy === 'string' && copyPattern.test(copy) &&
+    typeof key === 'string' && keyPattern.test(key) &&
+    typeof reference === 'string' && referencePattern.test(reference)
 }
 
 function encode (base64: string) {
@@ -68,15 +72,16 @@ export async function makeTestBackup (io: RecoveryIO, current: () => boolean): P
 }
 
 export async function restoreTestBackup (io: RecoveryIO, input: TestBackup, current: () => boolean) {
-  requireValid(validBackup(input) && current() && await io.empty() && current())
-  const { mnemonic } = await io.unwrap(decode(input.copy), decode(input.key))
+  const candidate = { ...input }
+  requireValid(validBackup(candidate) && current() && await io.empty() && current())
+  const { mnemonic } = await io.unwrap(decode(candidate.copy), decode(candidate.key))
   requireValid(current() && mnemonic)
   try {
     // A random, single-use temporary wallet ID prevents a previous candidate's
     // cached address from being reused. The wallet stays in memory at this step.
     await io.temporary(mnemonic)
     const reference = await firstAddressReference(io, current)
-    requireValid(current() && reference === input.reference)
+    requireValid(current() && reference === candidate.reference)
   } finally {
     io.discard()
   }
