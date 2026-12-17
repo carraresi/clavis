@@ -1,3 +1,5 @@
+import { makeTestBackup, restoreTestBackup, type RecoveryIO, type TestBackup } from './recovery.ts'
+
 /** The JS gate owns access to one device's offline regtest wallet only. */
 export type WalletStatus = 'loading' | 'new' | 'locked' | 'authenticating' | 'ready' | 'error'
 export type WalletError = 'cancelled' | 'failed' | 'unavailable' | null
@@ -6,15 +8,18 @@ export type WalletSnapshot = { status: WalletStatus; error: WalletError }
 export interface LocalWallet extends WalletSnapshot {
   open: () => Promise<void>
   lock: () => void
+  backup: () => Promise<TestBackup | null>
+  restore: (input: TestBackup) => Promise<boolean>
 }
 
 interface Operations {
   authenticate: () => Promise<WalletError>
   exists: () => Promise<boolean>
-  create: () => Promise<void>
+  create: (current: () => boolean) => Promise<void>
   unlock: () => Promise<void>
   lock: () => Promise<void>
   foreground: () => boolean
+  recovery: RecoveryIO
 }
 
 // WDK Core has a shared worklet and a fail-fast mutex. Serialise lifecycle
@@ -30,6 +35,7 @@ export function startSession (ops: Operations, update: (next: WalletSnapshot) =>
   let alive = true
   let epoch = 0
   let deferred = false
+  let busy = false
   let status: WalletStatus = 'loading'
 
   function show (next: WalletStatus, error: WalletError = null) {
@@ -57,7 +63,7 @@ export function startSession (ops: Operations, update: (next: WalletSnapshot) =>
   }
 
   async function open () {
-    if (!alive || !ops.foreground()) return
+    if (busy || !alive || !ops.foreground()) return
     if (status === 'error') return reset()
     if (status !== 'new' && status !== 'locked') return
     const creating = status === 'new'
@@ -81,7 +87,7 @@ export function startSession (ops: Operations, update: (next: WalletSnapshot) =>
           show(exists ? 'locked' : 'new', 'cancelled')
           return
         }
-        if (creating) await ops.create()
+        if (creating) await ops.create(current)
         else await ops.unlock()
         // A background event during creation/unlock already queued a lock.
         if (!current()) return
@@ -96,10 +102,42 @@ export function startSession (ops: Operations, update: (next: WalletSnapshot) =>
     }
   }
 
+  async function recover<T> (expected: 'ready' | 'new', task: (io: RecoveryIO, current: () => boolean) => Promise<T>) {
+    if (!alive || busy || status !== expected || !ops.foreground()) return null
+    busy = true
+    const turn = ++epoch
+    const current = () => alive && turn === epoch && status === expected && ops.foreground()
+    let result: T | null = null
+    try {
+      if (await ops.authenticate() || !current()) return null
+      await serial(async () => {
+        if (!current() || await ops.exists() !== (expected === 'ready') || !current()) return
+        result = await task(ops.recovery, current)
+      })
+      if (!current()) return null
+      // A restore cannot grant a session, even immediately after the OS check.
+      if (expected === 'new' && result) await reset()
+      return result
+    } catch {
+      // The native UI handles a generic error. Never echo an SDK error to it.
+      return null
+    } finally {
+      busy = false
+    }
+  }
+
   const initial = reset()
   return {
     initial,
     open,
+    backup: () => recover('ready', makeTestBackup),
+    restore: async (input: TestBackup) => {
+      const ok = await recover('new', async (io, current) => {
+        await restoreTestBackup(io, input, current)
+        return true
+      })
+      return ok === true
+    },
     resume: () => { if (alive && deferred) return reset() },
     lock: () => { if (alive) return reset() },
     close: () => {
