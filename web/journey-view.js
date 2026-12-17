@@ -1,6 +1,6 @@
 import { renderWallet } from './mobile.js';
 import { icon } from './icons.js';
-import { milestones, responses } from './journey.js';
+import { milestones, responses, nextExercise } from './journey.js';
 import { audiences } from './wallet.js';
 import { walletPT } from './locales/wallet-pt-BR.js';
 import { walletEN } from './locales/wallet-en.js';
@@ -12,12 +12,15 @@ const actionButton = (id, label, style = 'quiet', attrs = '') =>
 export function planText(s, locale) {
   const t = locale === 'pt-BR' ? journeyPT : journeyEN;
   const profile = (locale === 'pt-BR' ? walletPT : walletEN).profiles[s.audience];
-  return ['Clavis · ' + t.plan + ' · ' + profile.label, t.tip,
-    ...t.questions[s.audience].map(([topic, question, next], i) => {
-      const answer = responses(s)[i];
-      const result = t.choices[['yes', 'no', 'unknown'].indexOf(answer)] || '—';
-      return topic + ' · ' + result + '\n' + question + '\n' + next;
-    })].join('\n\n');
+  const answers = responses(s);
+  const sections = ['Clavis · ' + t.plan + ' · ' + profile.label];
+  for (const [value, heading] of [['no', t.todo], ['unknown', t.unknown + ' · ' + t.choices[2]], ['yes', t.tested]]) {
+    const items = t.questions[s.audience].flatMap(([topic, question, next], i) =>
+      answers[i] === value ? [topic + ' · ' + (value === 'yes' ? question : next)] : []);
+    if (items.length) sections.push([heading, ...items].join('\n'));
+  }
+  if (answers.every(answer => answer === 'yes')) sections.push(t.checked);
+  return sections.join('\n\n');
 }
 
 function planScreen(s, t, core, locale) {
@@ -53,14 +56,15 @@ export function renderJourney(s, preferences, hosted = false) {
   const core = locale === 'pt-BR' ? walletPT : walletEN;
   const t = locale === 'pt-BR' ? journeyPT : journeyEN;
   const custom = ['journey','plan','invite'].includes(s.page);
-  const result = renderWallet(custom ? { ...s, page: s.page === 'plan' ? 'security' : 'home' } : s, preferences);
+  const recommendation = s.page === 'home' ? nextExercise(s) || 'review' : null;
+  const result = renderWallet(custom ? { ...s, page: s.page === 'plan' ? 'security' : 'home' } : s, preferences, recommendation);
   const share = hosted ? actionButton('invite', icon('gift',18) + t.share, 'quiet share-entry') : '';
   const count = `${s.done.length} ${t.count}`;
   const meter = `<div class="steps-meter" aria-hidden="true">${milestones.map(id=>`<i class="${s.done.includes(id) ? 'filled' : ''}"></i>`).join('')}</div>`;
   const startPlan = actionButton('plan', icon('paper',18) + t.start + icon('go',16), 'quiet start-plan');
   if (s.page === 'home') {
-    const next = milestones.findIndex(id => !s.done.includes(id));
-    const label = next < 0 ? t.all : t.next + ' · ' + t.steps[next][0];
+    const next = milestones.indexOf(nextExercise(s));
+    const label = s.pending ? core.viewInvite : s.invested ? core.tryEarn : next < 0 ? t.all : t.next + ' · ' + t.steps[next][0];
     result.exercise += `<div class="journey-home">${actionButton('journey',
       `<span><strong>${t.title}</strong><b>${count} ${icon('go',15)}</b></span>${meter}<small>${label}</small>`, 'steps-link')}${share}</div>`;
   } else if (custom) {
