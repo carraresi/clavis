@@ -33,3 +33,45 @@ test('a shared gift is simulated once and restored from validated actions', () =
   assert.equal(resumeJourney({trail:[['<img src=x>']]}).page,'home');
   assert.equal(mergeProgress(gift,32),gift);
 });
+
+test('home follows completion flags, including resumed and out-of-order practice', () => {
+  for (const locale of ['en', 'pt-BR']) {
+    const offer = s => renderJourney(s, { locale }).exercise.match(/class="offer" data-action="([^"]+)"/)?.[1];
+    for (const [mask, action, page] of [
+      [0, 'gift', 'gift'], [1, 'send', 'send'], [3, 'try-invest', 'invest'],
+      [7, 'try-recover', 'lesson'], [15, 'try-plan', 'plan'], [31, 'plan', 'plan'],
+      [9, 'send', 'send'], [23, 'try-recover', 'lesson'],
+    ]) {
+      const state = mergeProgress(startJourney(), mask);
+      assert.equal(offer(state), action);
+      assert.equal(stepJourney(state, action).page, page);
+    }
+    const pending = play(startJourney(), 'send','reserve','home','invest','deposit','home');
+    assert.equal(offer(pending), 'send');
+    assert.equal(offer(play(pending, 'send', 'cancel')), 'invest');
+  }
+});
+
+test('privacy covers activity and reservations, can be changed there and follows the user home', () => {
+  for (const locale of ['en', 'pt-BR']) {
+    const state = play(startJourney(),'gift','home','send','reserve','home','privacy','history');
+    const html = s => renderJourney(s, { locale }).exercise;
+    assert.doesNotMatch(html(state), /US\$|950|25,00/);
+    assert.equal(html(state).match(/•••••/g).length, 3);
+    const shown = stepJourney(state,'privacy');
+    assert.match(html(shown), /US\$/);
+    assert.equal(stepJourney(shown,'home').hidden, false);
+  }
+});
+
+test('download groups open items and removes testing instructions for completed topics', () => {
+  for (const locale of ['en','pt-BR']) for (const audience of ['individual','family','company']) {
+    const mixed = play(startJourney(),'plan',audience,'answer-0-yes','answer-1-no','answer-2-unknown');
+    const file = planText(mixed,locale);
+    assert.match(file, /What to test|O que testar/);
+    assert.match(file, /What to check|O que confirmar/);
+    const done = planText(play(mixed,'answer-1-yes','answer-2-yes'),locale);
+    assert.doesNotMatch(done, /What to test|O que testar|What to check|O que confirmar|Choose one|Escolha uma/);
+    assert.match(done, /repeat the checks|repetir os testes/);
+  }
+});

@@ -53,7 +53,11 @@ A website embedding Clavis can use the five completion flags to resume practice 
 
 ## Project status
 
-The simulator works independently. A separate experiment with [Tether’s Wallet Development Kit](https://docs.wdk.tether.io/) is planned for test funds. The open question is whether someone can recover the same accounts and make a payment if the original app is unavailable.
+**Available on main** · The simulator runs locally and offline with fictional funds.
+
+**In development** · The [WDK payment tests](https://github.com/carraresi/clavis/pull/6) and [Android recovery pilot](https://github.com/carraresi/clavis/pull/10) use disposable test wallets. They are separate from the simulator. Never use real funds or an existing wallet backup.
+
+The pilot uses [Tether’s Wallet Development Kit](https://docs.wdk.tether.io/) to explore a practical question. Can you recover the same accounts and make a payment if the original app is unavailable?
 
 ## Find your way around
 
