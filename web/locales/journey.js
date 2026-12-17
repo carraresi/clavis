@@ -1,4 +1,11 @@
 export const journeyPT = {
+  suggestions: {
+    invest: ['Quanto sobra para gastar?', 'Simular um rendimento', 'invest'],
+    recover: ['E se você perdesse o celular?', 'Recuperar a carteira', 'shield'],
+    plan: ['O que falta testar?', 'Preparar meu Plano B', 'paper'],
+    review: ['Você concluiu os cinco exercícios', 'Revisar meu Plano B', 'paper'],
+  },
+  reveal: 'Mostrar valores', conceal: 'Ocultar valores', tested: 'Já testei',
   title: 'Meus exercícios', back: 'Voltar à carteira', next: 'Próximo exercício',
   count: 'de 5', all: 'Você fez os cinco exercícios', complete: 'Concluído', ready: 'Seu roteiro está pronto',
   steps: [
@@ -47,6 +54,13 @@ export const journeyPT = {
 };
 
 export const journeyEN = {
+  suggestions: {
+    invest: ['How much can you still spend?', 'Simulate a return', 'invest'],
+    recover: ['What if you lost your phone?', 'Recover a wallet', 'shield'],
+    plan: ['What still needs testing?', 'Prepare my backup plan', 'paper'],
+    review: ['All five exercises complete', 'Review my backup plan', 'paper'],
+  },
+  reveal: 'Show amounts', conceal: 'Hide amounts', tested: 'Tested',
   title: 'My exercises', back: 'Back to wallet', next: 'Next exercise',
   count: 'of 5', all: 'You’ve completed all five exercises', complete: 'Complete', ready: 'Your checklist is ready',
   steps: [

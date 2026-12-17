@@ -52,7 +52,7 @@ const backTo = (id, label) => control(id, icon('back', 17) + label, 'back');
 const heroMessage = (symbol, title, body, buttons) =>
   `<div class="celebrate">${symbol}${heading(title)}<p>${body}</p></div>${actions(buttons)}`;
 
-function walletHome(s, t, common, locale) {
+function walletHome(s, t, common, locale, recommendation) {
   const show = n => s.hidden ? '•••••' : currency(n, locale);
   const item = (code, cents) => entry(badge(code.toLowerCase(), code.toLowerCase()), common.assets[code],
     s.hidden ? code : quantity(cents, code, locale), show(cents));
@@ -60,8 +60,14 @@ function walletHome(s, t, common, locale) {
     <span><strong>${title}</strong><small>${call} ${icon('arrow', 16)}</small></span>`, 'offer');
   let next = offer('send', badge('send'), t.sendTip, t.trySend);
   if (s.pending) next = offer('send', badge('clock'), t.pendingTip, t.viewInvite);
-  else if (!s.giftOpened) next = offer('gift', coin, t.gift, t.open);
+  else if (recommendation === 'gift' || (!recommendation && !s.giftOpened)) next = offer('gift', coin, t.gift, t.open);
   else if (s.invested) next = offer('invest', badge('invest'), t.earnTip, t.tryEarn);
+
+  else if (recommendation && recommendation !== 'send') {
+    const copy = locale === 'pt-BR' ? journeyPT : journeyEN;
+    const [title, call, symbol] = copy.suggestions[recommendation];
+    next = offer(recommendation === 'review' ? 'plan' : 'try-' + recommendation, badge(symbol), title, call);
+  }
 
   return `<div class="hero">
     ${control('privacy', t.total + icon(s.hidden ? 'closed' : 'eye', 17), 'privacy',
@@ -80,12 +86,14 @@ function walletHome(s, t, common, locale) {
 }
 
 function activity(s, t, locale) {
+  const copy = locale === 'pt-BR' ? journeyPT : journeyEN;
+  const toggle = control('privacy', icon(s.hidden ? 'closed' : 'eye', 17) + (s.hidden ? copy.reveal : copy.conceal), 'quiet');
   const rows = s.entries.map(({ type, value }) => {
     const sign = ['deposit', 'withdraw'].includes(type) ? '' : value < 0 ? '− ' : '+ ';
-    return entry(badge(feeds[type]), ...t.entries[type], sign + currency(Math.abs(value), locale), sign === '+ ');
+    return entry(badge(feeds[type]), ...t.entries[type], s.hidden ? '•••••' : sign + currency(Math.abs(value), locale), sign === '+ ');
   });
-  if (s.pending) rows.unshift(entry(badge('clock'), t.invitation, t.reserved, currency(s.pending, locale)));
-  return heading(t.history) + `<div>${rows.join('')}</div><p class="fine">${t.session}</p>`;
+  if (s.pending) rows.unshift(entry(badge('clock'), t.invitation, t.reserved, s.hidden ? '•••••' : currency(s.pending, locale)));
+  return heading(t.history) + toggle + `<div>${rows.join('')}</div><p class="fine">${t.session}</p>`;
 }
 
 // There is no contact form or client database in the wallet. Only the chosen
@@ -189,7 +197,7 @@ function subpage(s, t, locale) {
   }
 }
 
-export function renderWallet(state, { locale, dark }) {
+export function renderWallet(state, { locale, dark }, recommendation = null) {
   const isPT = locale === 'pt-BR';
   const base = isPT ? walletPT : walletEN;
   const invite = isPT ? journeyPT : journeyEN;
@@ -207,7 +215,7 @@ export function renderWallet(state, { locale, dark }) {
         `aria-label="${isPT ? 'English' : 'Português brasileiro'}" lang="${nextLanguage}"`)}
       ${control('theme', icon(dark ? 'sun' : 'moon', 19), 'theme',
         `aria-label="${dark ? common.light : common.dark}"`)}</div>`,
-    exercise: state.page === 'home' ? walletHome(state, t, common, locale)
+    exercise: state.page === 'home' ? walletHome(state, t, common, locale, recommendation)
       : `<div class="subpage ${state.page}">${subpage(state, t, locale)}</div>`,
     footer: `<nav aria-label="${t.menu}">${menu.map(([id, name]) =>
       control(id, icon(name) + t[id], '', section === id ? 'aria-current="page"' : '')).join('')}</nav>`,
