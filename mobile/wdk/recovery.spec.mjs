@@ -211,3 +211,38 @@ test('a completed backup cannot cross an account switch while WDK is rewrapping'
   assert.ok(!await pending)
   assert.deepEqual(a.calls, ['read'])
 })
+
+test('file decryption waits for device approval and an empty slot, then locks the restored wallet', async () => {
+  const record = await makeTestBackup(phone(WDK.getRandomSeedPhrase(12)).io, foreground)
+  let reads = 0
+  const decrypt = async () => { reads++; return record }
+  let consent = false
+  const device = phone(null)
+  const { session, states } = await sessionFor(device, async () => consent ? null : 'cancelled')
+  assert.equal(await session.restoreFile(decrypt), false)
+  assert.equal(reads, 0)
+  consent = true
+  assert.equal(await session.restoreFile(async () => { throw new Error('wrong password') }), false)
+  assert.ok(!device.calls.includes('save'))
+  assert.equal(await session.restoreFile(decrypt), true)
+  assert.equal(states.at(-1), 'locked')
+  assert.equal(await session.restoreFile(decrypt), false)
+  assert.equal(reads, 1)
+  await session.close()
+})
+
+test('backgrounding while opening a protected file invalidates it before WDK touches the data', async () => {
+  const record = await makeTestBackup(phone(WDK.getRandomSeedPhrase(12)).io, foreground)
+  const device = phone(null)
+  const { session } = await sessionFor(device, async () => null)
+  const started = Promise.withResolvers()
+  const pending = Promise.withResolvers()
+  const restoring = session.restoreFile(() => { started.resolve(); return pending.promise })
+  await started.promise
+  const lock = session.lock()
+  pending.resolve(record)
+  assert.equal(await restoring, false)
+  await lock
+  assert.deepEqual(device.calls, [])
+  await session.close()
+})

@@ -34,7 +34,7 @@ module.exports = {
       'android.permission.RECORD_AUDIO', 'android.permission.READ_EXTERNAL_STORAGE',
       'android.permission.WRITE_EXTERNAL_STORAGE', 'android.permission.SYSTEM_ALERT_WINDOW',
       ...(!camera ? ['android.permission.CAMERA'] : []),
-      ...(offline ? ['android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE'] : [])
+      ...(offline ? ['android.permission.READ_MEDIA_IMAGES', 'android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE'] : [])
     ]
   },
   plugins: [

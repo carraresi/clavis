@@ -110,8 +110,8 @@ export function Recovery ({ language, back }: { language: Language, back: () => 
     <Heading>{pt ? 'Troca de celular' : 'Changing phones'}</Heading>
     <Body>{pt ? 'Seu e-mail ou sua chave de acesso abre a conta Clavis. Para recuperar a carteira em outro celular, você também precisa de uma cópia de segurança.' :
       'Your email or passkey lets you sign in to Clavis. To restore the wallet on another phone, you also need a backup.'}</Body>
-    <Body>{pt ? 'No piloto, a cópia tem duas partes. Guarde cada uma em um lugar diferente. Nunca compartilhe seus códigos com ninguém, nem com a equipe da Clavis.' :
-      'The pilot uses a two-part backup. Keep the parts in separate places. Never share your codes with anyone, including the Clavis team.'}</Body>
+    <Body>{pt ? 'No Clavis Lab para Android, guarde o arquivo protegido e a senha em lugares separados. Se tiver o celular antigo, também pode usar os dois QR. Nunca compartilhe sua senha ou os códigos.' :
+      'In Clavis Lab for Android, keep the protected file and password separate. If you still have your old phone, you can also use both QR codes. Never share passwords or codes.'}</Body>
     <Action label={pt ? 'Voltar' : 'Back'} onPress={back}/>
   </Content>
 }

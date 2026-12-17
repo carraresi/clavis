@@ -36,6 +36,11 @@ jobs:
             ~/.gradle/wrapper/dists
             ~/.gradle/caches/modules-2
           key: android-lab-56-${{ hashFiles('mobile/package-lock.json') }}
+      - name: Check password protection and reject corrupted backup files
+        run: |
+          set -euo pipefail
+          javac -d "$RUNNER_TEMP" android-backup/{BackupEnvelope,EnvelopeCheck}.java
+          java -cp "$RUNNER_TEMP" com.clavis.lab.EnvelopeCheck
       - name: Prepare an isolated Android project
         run: |
           set -euo pipefail
@@ -72,7 +77,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [pin, restore, fingerprint]
+        mode: [pin, restore, fingerprint, file]
     env:
       CLAVIS_CHECK: ${{ matrix.mode }}
     runs-on: ubuntu-24.04

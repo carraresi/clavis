@@ -9,6 +9,7 @@ export interface LocalWallet extends WalletSnapshot {
   open: () => Promise<void>
   lock: () => void
   backup: () => Promise<TestBackup | null>
+  restoreFile: (decrypt: () => Promise<TestBackup>) => Promise<boolean>
   restore: (input: TestBackup) => Promise<boolean>
 }
 
@@ -148,6 +149,17 @@ export function startSession (ops: Operations, update: (next: WalletSnapshot) =>
     initial,
     open,
     backup: () => recover('ready', makeTestBackup),
+    // Decryption runs only after Android authentication and a fresh slot check.
+    restoreFile: async (decrypt: () => Promise<TestBackup>) => {
+      const ok = await recover('new', async (io, current) => {
+        if (!current() || !await io.empty() || !current()) return false
+        const record = await decrypt()
+        if (!current()) return false
+        await restoreTestBackup(io, record, current)
+        return true
+      })
+      return ok === true
+    },
     restore: async (input: TestBackup) => {
       const candidate = { ...input }
       if (!validBackup(candidate)) return false

@@ -7,6 +7,16 @@ export type SignInRequest =
   | { type: 'resend' | 'restart' | 'passkey' }
 export type SignInResult = 'sent' | 'restart' | 'complete' | 'extra' | 'failed'
 
+// Accept common mail formatting without truncating longer or ambiguous codes.
+export function emailCode (input: string): string | undefined {
+  const digits = input.replace(/[\s-]/g, '')
+  return /^\d{0,6}$/.test(digits) ? digits : undefined
+}
+
+export function validEmail (input: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.trim())
+}
+
 // This pilot signs in existing accounts only. No fallback may silently sign up,
 // skip a challenge, enrol a credential or unlock a wallet.
 export async function attempt (
@@ -20,7 +30,7 @@ export async function attempt (
         return (await signIn.reset()).error ? 'failed' : 'restart'
       case 'send': {
         const emailAddress = request.email.trim()
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailAddress)) return 'failed'
+        if (!validEmail(emailAddress)) return 'failed'
         // Supplying an email already creates the attempt in Clerk's current API.
         if ((await signIn.emailCode.sendCode({ emailAddress })).error) return 'failed'
         return signIn.status === 'needs_first_factor' ? 'sent' : 'extra'

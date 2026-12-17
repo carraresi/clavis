@@ -42,7 +42,7 @@ test('offline Android strips network, microphone, storage and overlay permission
   assert.equal(build.updates.enabled, false)
   assert.deepEqual(build.extra, { offline: true, passkeys: false })
   assert.equal(build.plugins.some(([name]) => name === '@clerk/expo'), false)
-  for (const name of ['INTERNET', 'ACCESS_NETWORK_STATE', 'RECORD_AUDIO', 'SYSTEM_ALERT_WINDOW',
+  for (const name of ['READ_MEDIA_IMAGES', 'INTERNET', 'ACCESS_NETWORK_STATE', 'RECORD_AUDIO', 'SYSTEM_ALERT_WINDOW',
     'READ_EXTERNAL_STORAGE', 'WRITE_EXTERNAL_STORAGE']) {
     assert.ok(build.android.blockedPermissions.includes('android.permission.' + name))
   }

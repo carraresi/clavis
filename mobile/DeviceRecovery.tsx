@@ -10,7 +10,7 @@ import { useLocalWallet } from './wdk'
 import { validBackup, type TestBackup } from './wdk/recovery'
 import { grouped, manual, scanFirst, scanSecond, sheet, type First } from './wdk/backup-entry'
 
-type Props = { language: Language, mode: 'backup' | 'restore', onBack: () => void }
+type Props = { language: Language, mode: 'backup' | 'restore', onBack: () => void, openFile?: () => void }
 type Step = 'start' | 'paper' | 'display' | 'manual' | 'scan' | 'paired' | 'review'
 const empty: TestBackup = { copy: 'CV8R-A-', key: 'CV8R-B-', reference: '' }
 const fontFamily = Platform.OS === 'ios' ? 'Menlo' : 'monospace'
@@ -43,7 +43,7 @@ function PrivateQR ({ payload }: { payload: string }) {
 
 // Native only. Access applies capture protection and the WDK session gates
 // both operations. JS strings cannot be reliably erased from memory.
-export function DeviceRecovery ({ language, mode, onBack }: Props) {
+export function DeviceRecovery ({ language, mode, onBack, openFile }: Props) {
   const wallet = useLocalWallet()
   const c = usePalette()
   const t = (br: string, en: string) => language === 'pt-BR' ? br : en
@@ -273,6 +273,11 @@ export function DeviceRecovery ({ language, mode, onBack }: Props) {
 
   return <Content>
     <Heading>{restore ? t('Recuperar neste celular', 'Restore on this phone') : t('Troca de celular', 'Changing phones')}</Heading>
+    {restore && openFile && <>
+      <Body>{t('Se você recebeu a cópia por e-mail, baixe o anexo primeiro. Você também pode escolher o arquivo no Drive.',
+        'If you emailed yourself a backup, download the attachment first. You can also choose a file from Drive.')}</Body>
+      <Action label={t('Abrir arquivo de backup', 'Open backup file')} onPress={openFile} disabled={busy}/>
+    </>}
     <Body>{restore ? t('Use o piloto no celular antigo para mostrar dois códigos QR, um por vez. A câmera só abre quando você escolhe ler um código.',
       'Use the pilot on your old phone to show two QR codes, one at a time. The camera only opens when you choose to scan.') :
       t('Passe a carteira de teste para outro celular com dois códigos QR. Para guardar uma cópia sem depender do aparelho, escolha a opção em papel.',
@@ -280,7 +285,7 @@ export function DeviceRecovery ({ language, mode, onBack }: Props) {
     <Body>{t('Quem tiver as duas partes poderá abrir a carteira. Use só os seus aparelhos. Nunca use dinheiro real.',
       'Anyone with both parts can open this wallet. Use only your own phones. Never use real funds.')}</Body>
     {warning}
-    <Action disabled={busy} label={busy ? t('Verificando…', 'Checking…') :
+    <Action quiet={restore && !!openFile} disabled={busy} label={busy ? t('Verificando…', 'Checking…') :
       restore ? t('Ler QR A', 'Scan QR A') : t('Mostrar QR A', 'Show QR A')}
       onPress={() => perform(restore ? 'scan' : 'display')}/>
     <Action quiet disabled={busy} label={restore ? t('Usar códigos em papel', 'Use paper codes') :

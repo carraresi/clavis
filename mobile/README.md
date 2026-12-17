@@ -20,13 +20,22 @@ The offline lab has its own application ID, `com.rodrigocarraresi.clavis.pilot.o
 
 The download expires after 14 days. Each run uses a disposable signing key. A later build cannot update an earlier one in place. Uninstalling removes local wallet data. Check recovery on a second device before removing a build you still need. Never import a real wallet, send money or disable device security checks.
 
-The [build workflow](../.github/workflows/android-lab.yml) sets `EXPO_PUBLIC_CLAVIS_DEVICE_PILOT=1` in a clean environment. It rejects Clerk keys, builds a standalone release and checks its signature, package, permissions, native libraries and embedded bundle. Three disposable Android emulators run independent checks on the same APK.
+The [build workflow](../.github/workflows/android-lab.yml) sets `EXPO_PUBLIC_CLAVIS_DEVICE_PILOT=1` in a clean environment. It rejects Clerk keys, builds a standalone release and checks its signature, package, permissions, native libraries and embedded bundle. Four disposable Android emulators run independent checks on the same APK.
 
+- **File** tests a password-protected export using Android's system picker, byte-for-byte readback, recovery after clearing only the disposable emulator app's storage, and reauthentication after process restart.
 - **PIN** checks creation, re-opening and background locking.
 - **Fingerprint** enrolls a simulated fingerprint in Android Settings, verifies that another fingerprint leaves the challenge open and unlocks with the enrolled one.
 - **Restore** creates a regtest wallet in a separate Node process, encodes and decodes the two QR images in memory and rejects a mixed pair. The source exits before the emulator enters the decoded parts through the paper form. The app verifies the reference, restores, locks, reopens after a process restart and displays both backup screens. The test switches apps to check that the wallet locks again. The decoder is checksum-verified and never bundled into the app.
 
 Physical checks remain necessary for biometrics, storage, camera use and recovery between devices.
+
+## Save a protected Android lab file
+
+Use **Save backup** with a unique password of 15–128 characters. Keep the password separate. Choose a file location outside the phone, or transfer the encrypted file yourself. Android can offer a configured Drive provider. If using email, attach only the encrypted file to a message to yourself. Download the attachment on a fresh lab device before choosing **Restore test wallet → Open backup file**. The file and password together recover the test wallet. An email code or a local device PIN alone cannot recover it. Clavis cannot reset a lost backup password.
+
+The offline APK never signs into cloud storage or sends mail. The system document picker handles a single document. The app verifies the saved bytes immediately. This does not verify remote sync. Confirm the separate copy on another device before relying on it. The account pilot still uses separate test credentials, QR or paper. Never use production assets.
+
+The version 1 lab envelope protects the complete CV8R test record and reference with AES-256-GCM, a fresh 16-byte salt and 12-byte nonce, and PBKDF2-HMAC-SHA256 with 600,000 iterations. The fixed header is authenticated. Input is bounded to 512 bytes. The Android bridge decrypts only after device approval on an empty slot. WDK checks the derived regtest reference before saving. An attacker holding a file can try passwords offline. This pilot needs independent review, including password strength, device performance, provider behavior, JS memory and recovery portability. It does not implement WDK Cloud Backup or Rabby's format.
 
 ## Review the screens
 

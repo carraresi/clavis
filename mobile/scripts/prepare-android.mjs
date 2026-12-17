@@ -31,3 +31,16 @@ writeFileSync(res + '/drawable/lab_key.xml', `<vector xmlns:android="http://sche
     android:strokeWidth="5.5" android:strokeLineJoin="round" android:strokeLineCap="round"
     android:pathData="M53,63 A10.5,10.5 0,1 1,32,63 A10.5,10.5 0,1 1,53,63 M50,55 L69,36 L76,43 M61,44 L66,49"/>
 </vector>`)
+
+
+// Only the offline Android test package includes the system document adapter.
+const java = 'android/app/src/main/java/'
+const application = java + config.android.package.replaceAll('.', '/') + '/MainApplication.kt'
+const original = readFileSync(application, 'utf8')
+const packages = 'PackageList(this).packages.apply {'
+if (original.split(packages).length !== 2) throw new Error('Inspect native package registration')
+mkdirSync(java + 'com/clavis/lab', { recursive: true })
+for (const file of ['BackupPackage.java', 'BackupEnvelope.java']) {
+  writeFileSync(java + 'com/clavis/lab/' + file, readFileSync('android-backup/' + file))
+}
+writeFileSync(application, original.replace(packages, packages + '\n          add(com.clavis.lab.BackupPackage())'))

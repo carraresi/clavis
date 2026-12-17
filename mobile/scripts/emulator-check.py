@@ -201,7 +201,7 @@ def recover():
     cold_start()
     confirm(pin)
     wait_label('Test wallet unlocked', 'Carteira de teste aberta')
-    tap('Transfer or back up', 'Transferir ou criar cópia')
+    tap('Use QR or paper', 'Usar QR ou papel')
     tap('Show QR A', 'Mostrar QR A')
     confirm(pin)
     # The SVG and reference are hidden from accessibility. Never capture pixels.
@@ -273,6 +273,78 @@ def fingerprint():
     print('Android rejected an unregistered fingerprint and accepted the enrolled one.')
 
 
+
+def type_secret(value, count):
+    fields = [n for n in live_tree().iter('node') if n.get('package') == app and
+              n.get('class') == 'android.widget.EditText' and n.get('password') == 'true']
+    if len(fields) != count or not re.fullmatch('[0-9a-f]{32}', value):
+        raise RuntimeError('Expected masked file-password fields')
+    for field in fields:
+        if focus() != 'lab':
+            raise RuntimeError('Unexpected focus for test password')
+        press(field)
+        time.sleep(1)
+        result = subprocess.run(['adb', 'shell', '-T'], input=('input text ' + value + '\n').encode(),
+                                capture_output=True, timeout=20)
+        if result.returncode:
+            raise RuntimeError('Password entry failed')
+        time.sleep(1)
+        if b'mInputShown=true' in adb('shell', 'dumpsys', 'input_method'):
+            adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+        time.sleep(1)
+
+
+def picker(save):
+    for _ in range(12):
+        time.sleep(1)
+        try:
+            nodes = list(live_tree().iter('node'))
+        except (ET.ParseError, subprocess.SubprocessError):
+            continue
+        for node in nodes:
+            if not node.get('package', '').endswith('.documentsui'):
+                continue
+            name = node.get('text', '')
+            if (save and name.lower() == 'save' and node.get('enabled') == 'true') or (
+                    not save and name.startswith('Clavis-Lab-') and node.get('class') != 'android.widget.EditText'):
+                press(node)
+                print('Confirmed Android document selection.', flush=True)
+                return
+    raise RuntimeError('System document picker did not offer the expected action')
+
+
+def file_round_trip():
+    password = secrets.token_hex(16)
+    tap('Save backup', 'Salvar backup')
+    wait_label('Protect your backup', 'Proteja seu backup')
+    type_secret(password, 2)
+    tap('Choose where to save', 'Escolher onde salvar')
+    confirm(pin)
+    picker(True)
+    wait_label('Backup saved and checked. Check that it synced before switching phones.',
+               'Backup salvo e conferido. Confira a sincronização antes de trocar de celular.')
+    wait_label('Wallet locked', 'Carteira bloqueada')
+    # Discard only this throwaway app's state on the CI AVD after successful readback.
+    if adb('emu', 'avd', 'name').splitlines()[0] != b'clavis_lab' or adb(
+            'shell', 'pm', 'clear', app).strip() != b'Success':
+        raise RuntimeError('Could not prepare empty test slot')
+    adb('shell', 'am', 'start', '-W', '-n', app + '/.MainActivity')
+    tap('Test recovery', 'Testar recuperação')
+    tap('Restore test wallet', 'Recuperar carteira de teste')
+    tap('Open backup file', 'Abrir arquivo de backup')
+    picker(False)
+    wait_label('Open your backup', 'Abra seu backup')
+    type_secret(password, 1)
+    del password
+    tap('Restore with password', 'Recuperar com a senha')
+    confirm(pin)
+    wait_label('Wallet restored', 'Carteira recuperada')
+    cold_start()
+    confirm(pin)
+    wait_label('Test wallet unlocked', 'Carteira de teste aberta')
+    print('File saved, read back, restored into empty app storage and unlocked after process restart.')
+
+
 if (os.getenv('GITHUB_ACTIONS') != 'true' or os.getenv('ANDROID_SERIAL') != 'emulator-5554'
         or not any(adb('shell', 'getprop', name).strip() == b'1'
                    for name in ['ro.kernel.qemu', 'ro.boot.qemu'])
@@ -299,6 +371,9 @@ if os.getenv('CLAVIS_CHECK') == 'restore':
 tap('Create test wallet', 'Criar carteira de teste')
 confirm(pin)
 wait_label('Test wallet unlocked', 'Carteira de teste aberta')
+if os.getenv('CLAVIS_CHECK') == 'file':
+    file_round_trip()
+    raise SystemExit(0)
 tap('Lock wallet', 'Bloquear carteira')
 if os.getenv('CLAVIS_CHECK') == 'fingerprint':
     fingerprint()

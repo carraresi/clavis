@@ -144,6 +144,7 @@ function Account ({ userId, language, children }: Props) {
     open: async () => { await session.current?.open() },
     lock: () => { void session.current?.lock() },
     backup: async () => await session.current?.backup() ?? null,
+    restoreFile: async decrypt => await session.current?.restoreFile(decrypt) ?? false,
     restore: async input => await session.current?.restore(input) ?? false
   }
   if (state.status === 'INITIALIZING' || state.status === 'REINITIALIZING') {

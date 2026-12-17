@@ -4,6 +4,7 @@ import {
   StyleSheet, Text, TextInput, useColorScheme, View,
 } from 'react-native'
 import Svg, { Circle, Path } from 'react-native-svg'
+import { emailCode, validEmail } from './flow'
 import type { SignInRequest, SignInResult } from './flow'
 
 export type Language = 'pt-BR' | 'en'
@@ -80,7 +81,7 @@ export function SignInPanel ({ language, onBack, passkeysEnabled, onAttempt, pre
   const action: SignInRequest = verifying ? { type: 'verify', code } : { type: 'send', email }
   const label = verifying ? t('Código de 6 dígitos', '6-digit code') : t('E-mail da sua conta', 'Account email')
   const primary = verifying ? t('Confirmar código', 'Verify code') : t('Receber código por e-mail', 'Email me a code')
-  const ready = verifying ? code.length === 6 : !!email.trim()
+  const ready = verifying ? code.length === 6 : validEmail(email)
   const back = verifying ? t('Usar outro e-mail', 'Use another email') : t('Voltar', 'Back')
 
   return (
@@ -93,7 +94,7 @@ export function SignInPanel ({ language, onBack, passkeysEnabled, onAttempt, pre
           <Text style={[styles.subtitle, { color: palette.sub }]}>
             {verifying
               ? t('Digite o código que enviamos para ', 'Enter the code we sent to ') + email.trim() + '.'
-              : readOnly ? t('Veja como será o acesso pelo celular.', 'See how sign-in will work on your phone.') : t('Use sua conta de teste da Clavis.', 'Use your Clavis test account.')}
+              : readOnly ? t('Veja como será o acesso pelo celular.', 'See how sign-in will work on your phone.') : t('Use o e-mail da sua conta de teste. Você vai receber um código de seis dígitos.', 'Use your test account email to get a six-digit code.')}
           </Text>
           {passkeysEnabled && !verifying && <>
             <Pressable accessibilityRole="button" disabled={blocked}
@@ -122,23 +123,26 @@ export function SignInPanel ({ language, onBack, passkeysEnabled, onAttempt, pre
             editable={!blocked} autoCapitalize="none" autoCorrect={false}
             keyboardType={verifying ? 'number-pad' : 'email-address'}
             autoComplete={readOnly ? 'off' : verifying ? 'one-time-code' : 'email'}
-            returnKeyType={verifying ? 'done' : 'send'} maxLength={verifying ? 6 : 254}
+            returnKeyType={verifying ? 'done' : 'send'} maxLength={verifying ? undefined : 254}
             autoFocus={verifying} value={verifying ? code : email}
             onChangeText={value => {
               setNotice(null)
-              if (verifying) setCode(value.replace(/[^0-9]/g, ''))
-              else setEmail(value)
+              if (!verifying) { setEmail(value); return }
+              const digits = emailCode(value)
+              if (digits === undefined) { setCode(''); setNotice('code'); return }
+              setCode(digits)
+              if (digits.length === 6) void submit({ type: 'verify', code: digits })
             }}
             onSubmitEditing={() => ready && submit(action)}
             placeholder={verifying ? '000000' : t('nome@exemplo.com', 'name@example.com')}
             placeholderTextColor={palette.sub}
             style={[styles.input, verifying && styles.code, { backgroundColor: palette.surface, borderColor: palette.line, color: palette.ink }]}
           />
-          <Pressable accessibilityRole="button" disabled={blocked || !ready}
+          <Pressable accessibilityRole="button" disabled={blocked || !ready} accessibilityState={{ disabled: blocked || !ready }}
             onPress={() => submit(action)}
             style={({ pressed }) => [styles.button, {
               backgroundColor: passkeysEnabled && !verifying ? palette.muted : palette.button,
-              opacity: pressed ? .75 : 1,
+              opacity: !ready || blocked ? .65 : pressed ? .75 : 1,
             }]}>
             {busy === action.type && <ActivityIndicator color={passkeysEnabled && !verifying ? palette.ink : palette.buttonText} />}
             <Text style={[styles.buttonText, { color: passkeysEnabled && !verifying ? palette.ink : palette.buttonText }]}>
@@ -155,7 +159,7 @@ export function SignInPanel ({ language, onBack, passkeysEnabled, onAttempt, pre
           </Pressable>}
           <Text style={[styles.note, { color: palette.sub }]}>
             {readOnly ? t('Nesta prévia, os campos estão desativados. Nenhum código será enviado.', 'Sign-in is disabled in this preview. No code will be sent.')
-              : t('Entrar na conta não recupera sua carteira. Para isso, você precisa do backup.', 'Signing in won’t restore your wallet. You’ll need your backup for that.')}
+              : t('Trocou de celular? Entre na conta e escolha recuperar a carteira com seu backup.', 'New phone? Sign in, then choose to restore your wallet from a backup.')}
           </Text>
           {(verifying || onBack) && <Pressable accessibilityRole="button" disabled={!!busy}
             onPress={() => verifying ? submit({ type: 'restart' }) : onBack?.()} style={styles.link}>
