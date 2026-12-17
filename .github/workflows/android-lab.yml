@@ -10,25 +10,40 @@ on:
 
 permissions:
   contents: read
-  actions: read
 concurrency:
   group: android-device-checks-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  emulator:
-    if: github.event_name == 'pull_request' && github.head_ref == 'feature/android-pilot' && github.event.pull_request.head.repo.full_name == github.repository
+  apk:
+    if: github.event_name != 'pull_request' || (github.head_ref == 'feature/android-pilot' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_PUBLIC_CLAVIS_DEVICE_PILOT: '1'
+      EXPO_NO_DOTENV: '1'
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
         with:
-          name: Clavis-Lab-Android
-          run-id: 50021922725
-          github-token: ${{ github.token }}
-          path: mobile/dist/lab/
-      - name: Verify the APK and exercise a fresh Android screen lock
-        working-directory: mobile
-        run: bash scripts/emulator-lab.sh
+          node-version: 24
+          package-manager-cache: false
+      - name: Resolve Android dependencies for Bare 1.33.4 without running install scripts
+        run: |
+          npm pkg set dependencies.react-native-bare-kit=0.15.6 overrides.bare-module=7.4.0 overrides.bare-type=1.4.0 overrides.bare-dns=2.2.1
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run wdk:bundle
+          npm run check
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Lab-dependency-review
+          path: |
+            mobile/package.json
+            mobile/package-lock.json
+          retention-days: 1

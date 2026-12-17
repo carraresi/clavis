@@ -55,59 +55,10 @@ def wait_label(*labels):
             if node.get('text') in labels or node.get('content-desc') in labels:
                 print('Rendered', labels[0], flush=True)
                 return [int(n) for n in re.findall(r'\d+', node.get('bounds'))]
-        if labels[0] == 'Create test wallet' and subprocess.run(
-                ['adb', 'shell', 'pidof', 'com.rodrigocarraresi.clavis.pilot.offline'],
-                capture_output=True, timeout=10).returncode:
-            time.sleep(3)
-            break
         time.sleep(1)
     process = subprocess.run(['adb', 'shell', 'pidof', 'com.rodrigocarraresi.clavis.pilot.offline'],
                              capture_output=True, timeout=10, check=False)
     print('Offline lab process still running:', process.returncode == 0, flush=True)
-    if process.returncode != 0 and labels[0] == 'Create test wallet':
-        # The fresh emulator has not created a wallet or shown a backup.
-        # Classify startup failures in memory. Never print raw logs or user values.
-        crash = adb('logcat', '-b', 'crash', '-d').decode(errors='replace') + '\n' + adb('logcat', '-b', 'main', '-d').decode(errors='replace')
-        crash = '\n'.join(row for row in crash.splitlines() if re.search(r'bare|WDK|ReactNativeJS|DEBUG |libc +:|Abort message|worklet|FATAL EXCEPTION', row, re.I))
-        # No wallet yet. Show only known startup keywords in their original order.
-        vocabulary = set('''error uncaught exception abort message fatal java lang javascript runtime for on in at with of not is cannot able unable to could find no such file or directory failed load addon registered by module unsupported unknown new symbol missing permission denied invalid argument not permitted access operation read write open socket bind listen connect address family network internet system process getuid setuid getgid gid uid linux os errno port function global object path platform host android native code builtin expected invalid name value reference import require memory limit stack out heap allocation sandbox signal warning worklet barekit v8 js ipc main undefined has does exist implementation package source line thrown resolved resolution export file byte bytes string handler init initialization constructor null unhandled exit bad syntax exception buffer key size start starting created failure called dlopen error abort unsupported error virtual device lib dependency check library version class typeerror syntaxerror rangeerror referenceerror error eperm eacces enoent einval enosys eisdir eaddrinuse eafnosupport epipe ebadf uv run assert syscall terminating reason libc libcxx malloc illegal denied from was thread to disabled could initialize'''.split())
-        for row in crash.splitlines():
-            if not re.search(r'uncaught|worklet|bare|abort message',row,re.I): continue
-            words = re.findall(r'[a-zA-Z0-9._-]+', row.lower())
-            known = [w for w in words if w in vocabulary or w.startswith(('bare-', 'libbare', 'err_', 'uv_', 'js_', 'wdk-', 'libuv', 'libc.', 'eacces'))]
-            if known and 'libbare-kit.so' not in known: print('Startup keywords', ' '.join(known)[:200])
-        for kind in ['assertion failed', 'assert', 'zygote', 'not available', 'UnhandledPromiseRejection',
-                     'module_not_found', 'failed', 'libuv', 'not registered', 'Unable to load', 'CANNOT_LOAD',
-                     'not defined', 'unhandled rejection', 'invalid argument', 'Fatal error', 'Worklet',
-                     'addon registered', 'abort called', 'check failed', 'snapshot', 'external reference', 'entropy',
-                     'unreachable', 'bare_module', 'SIGSEGV', 'stack', 'sandbox', 'mmap', 'symbol', 'v8::', 'ICU']:
-            if kind.lower() in crash.lower(): print('Error category:', kind)
-        for pos in re.findall(r'#\d+ pc ([a-f0-9]{6,16}) +[^\n]*?libbare-kit.so', crash)[:10]:
-            print('Library offset:', pos)
-        for name in sorted(set(re.findall(r'\b(?:lib[\w.-]{2,64}\.so|(?:bare_|uv_|js_|v8::|ERR_|MODULE_)[A-Za-z0-9_:]{3,76})', crash))):
-            print('Startup symbol:', name)
-        for tag in ['Error:', 'Cannot find module', 'could not resolve', 'not found', 'not supported',
-                    'addon', 'unhandled', 'uncaught', 'assertion', 'permission denied', 'unsupported',
-                    'ENOENT', 'undefined symbol', 'invalid', 'memory', 'snapshot', 'V8 Fatal', 'abort message',
-                    'out of bounds', 'dlopen', 'module resolution', 'unsupported engine', 'version mismatch',
-                    'bare_runtime', 'malloc', 'failed to load', 'Thread', 'crypto', 'sodium', 'b4a', 'libudx', 'stack overflow',
-                    'bare-fs', 'bare-os', 'bare-url', 'bare-path', 'bare-crypto', 'bare-buffer', 'bare-tcp', 'bare-tty',
-                    'ModuleError', 'SyntaxError', 'ReferenceError', 'Uncaught Exception', 'ERR_MODULE_NOT_FOUND']:
-            if tag.lower() in crash.lower(): print('Runtime marker:', tag)
-        markers = ['JavascriptException', 'SecurityException', 'UnsatisfiedLinkError',
-                   'OutOfMemoryError', 'NullPointerException', 'ClassNotFoundException',
-                   'IllegalStateException', 'IllegalArgumentException', 'RuntimeException',
-                   'SIGABRT', 'SIGSEGV', 'SIGILL', 'SIGTRAP', 'libbare', 'libhermes',
-                   'ACCESS_NETWORK_STATE', 'INTERNET', 'READ_MEDIA_IMAGES', 'permission',
-                   'Worklet', 'KeyStore', 'Keychain', 'SecureStore', 'MMKV', 'screen capture',
-                   'NetworkCallback', 'ConnectivityManager', 'libreactnative', 'libc++',
-                   'ReferenceError', 'TypeError', 'Invariant Violation', 'not a function',
-                   'Cannot read', 'undefined', 'Text strings', 'Maximum update depth',
-                   'Invalid hook', 'crypto', 'BigInt', 'URL', 'Buffer', 'WebSocket', 'SharedArrayBuffer']
-        print('Startup categories:', [label for label in markers if label.lower() in crash.lower()])
-        # Report only fixed code locations in the minified JS bundle.
-        for line, column in re.findall(r'(?:index.android.bundle|address at [^: ]+\.bundle):(\d{1,6}):(\d{1,9})', crash)[:5]:
-            print('Bundle position', int(line), int(column))
     raise RuntimeError('Missing public screen ' + labels[0])
 
 
