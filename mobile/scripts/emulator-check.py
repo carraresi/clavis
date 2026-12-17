@@ -50,6 +50,15 @@ def wait_label(*labels):
             time.sleep(1)
             continue
         for node in tree.iter('node'):
+            package = node.get('package', '')
+            if package not in seen:
+                seen.add(package)
+                print('Foreground:', package if re.fullmatch(r'(?:com\.(?:android|google\.android|rodrigocarraresi)\.[A-Za-z.]+|android)', package) else 'other', flush=True)
+            if node.get('resource-id') == 'android:id/aerr_wait':
+                print('Android reports a stalled process; waiting for it.', flush=True)
+                x, y, r, b = [int(n) for n in re.findall(r'\d+', node.get('bounds'))]
+                adb('shell', 'input', 'tap', str((x + r) // 2), str((y + b) // 2))
+                break
             for value in (node.get('text'), node.get('content-desc')):
                 if value in states and states[value] not in seen:
                     seen.add(states[value])
@@ -60,6 +69,8 @@ def wait_label(*labels):
         time.sleep(1)
     process = subprocess.run(['adb', 'shell', 'pidof', 'com.rodrigocarraresi.clavis.pilot.offline'],
                              capture_output=True, timeout=10, check=False)
+    print('Current focus:', focus())
+    print('Display:', 'on' if b'mWakefulness=Awake' in adb('shell', 'dumpsys', 'power') else 'asleep')
     print('Offline lab process still running:', process.returncode == 0, flush=True)
     if process.returncode and labels[0] == 'Create test wallet':
         # Before wallet creation only. Never emit log lines or exception text.
@@ -90,12 +101,17 @@ def focus():
         return 'lab'
     if 'com.android.systemui' in current:
         return 'system'
+    for marker in ('ANR', 'Not Responding', 'Application Error', 'Launcher', 'launcher', 'permissioncontroller',
+                   'Settings', 'android.settings', 'SystemUI', 'StatusBar', 'google.android', 'SetupWizard',
+                   'InputMethod', 'Keyguard', 'LockScreen', 'android/', 'null', 'Attention', 'NotificationShade'):
+        if marker in current:
+            return marker
     return 'other' if current else 'unknown'
 
 
 def confirm(pin):
     # Only the single-use system challenge on the ephemeral CI emulator.
-    deadline = time.monotonic() + 22
+    deadline = time.monotonic() + 48
     seen = set()
     while time.monotonic() < deadline:
         state = focus()
@@ -113,8 +129,8 @@ def confirm(pin):
             # No PIN data on the command line or in the workflow output.
             subprocess.run(['adb', 'shell'], input=('input text ' + pin + '\\ninput keyevent KEYCODE_ENTER\\n').encode(),
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=20)
-            time.sleep(3)
-            for _ in range(12):
+            time.sleep(2)
+            for _ in range(6):
                 if focus() == 'lab':
                     print('Returned from device confirmation.', flush=True)
                     return
@@ -132,6 +148,9 @@ if (os.getenv('GITHUB_ACTIONS') != 'true' or os.getenv('ANDROID_SERIAL') != 'emu
     raise RuntimeError('Use only the new CI emulator')
 
 # Set a single-use lock only on this new test device and discard it with the AVD.
+adb('shell', 'svc', 'power', 'stayon', 'true')
+adb('shell', 'wm', 'size', '720x1600')
+adb('shell', 'wm', 'density', '270')
 pin = str(100000 + secrets.randbelow(900000))
 adb('shell', 'locksettings', 'set-pin', pin)
 # Match the physical-device checklist: establish the emulator lock before
