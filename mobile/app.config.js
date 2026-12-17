@@ -43,7 +43,7 @@ module.exports = {
     ['expo-local-authentication', { faceIDPermission: 'Unlock your Clavis test wallet on this device.' }],
     ['expo-camera', { cameraPermission: camera ? 'Scan a Clavis test backup from your other phone.' : false,
       microphonePermission: false, recordAudioAndroid: false, barcodeScannerEnabled: camera }],
-    ['expo-build-properties', { android: { minSdkVersion: 29 }, ios: { deploymentTarget: '16.4' } }],
+    ['expo-build-properties', { android: { minSdkVersion: 29, useLegacyPackaging: offline }, ios: { deploymentTarget: '16.4' } }],
     ['expo-localization', { supportedLocales: ['pt-BR', 'en'] }]
   ],
   extra: { passkeys, offline },
