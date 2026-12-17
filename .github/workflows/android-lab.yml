@@ -1,8 +1,5 @@
 name: Android recovery lab
 on:
-  push:
-    branches: [feature/android-pilot]
-    paths: ['mobile/**', '.github/workflows/android-lab.yml']
   pull_request:
     branches: [feature/test-transfers]
     paths: ['mobile/**', '.github/workflows/android-lab.yml']
@@ -101,9 +98,9 @@ jobs:
         working-directory: mobile
         run: |
           set -euo pipefail
-          npm pack jsqr@1.4.0 --ignore-scripts --pack-destination "$RUNNER_TEMP" --silent
           cd "$RUNNER_TEMP"
-          tar -xOf jsqr-1.4.0.tgz package/dist/jsQR.js > decoder.cjs
+          curl --fail --silent --show-error --retry 3 --output decoder.cjs \
+            https://raw.githubusercontent.com/cozmo/jsQR/8e6a036beafa7053dd44b1b76ac578d22b1b3311/dist/jsQR.js
           echo "3325b0888fa4745c4e6940897d8c4f426fbaae76901fcbfe1871a04e90a51655  decoder.cjs" | sha256sum --check -
           echo "CLAVIS_TEST_DECODER=$RUNNER_TEMP/decoder.cjs" >> "$GITHUB_ENV"
       - name: Run the offline lab on a fresh Android emulator
