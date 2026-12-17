@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { attempt, emailCode, validEmail } from './flow.ts'
+import { emailCode, validEmail } from '../ui/email.ts'
+import { attempt } from './flow.ts'
 
 // The fake records method names only. It never creates a Clerk session or user.
 function fixture () {

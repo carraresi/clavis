@@ -78,12 +78,14 @@ def focus():
     current = next((r for r in windows.splitlines() if 'mCurrentFocus=' in r), '')
     if any(name in current for name in ('BiometricPrompt', 'BiometricDialog', 'AuthContainer', 'ConfirmLock', 'BiometricAuthentication')):
         return 'credential'
+    if '.documentsui/' in current:
+        return 'picker'
     if 'com.rodrigocarraresi.clavis.pilot.offline' in current:
         return 'lab'
     return 'other'
 
 
-def confirm(pin):
+def confirm(pin, allow_picker=False):
     # Only the single-use system challenge on the ephemeral CI emulator.
     deadline = time.monotonic() + 48
     seen = set()
@@ -129,7 +131,7 @@ def confirm(pin):
                 adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
             time.sleep(3)
             for _ in range(15):
-                if focus() == 'lab':
+                if focus() == 'lab' or (allow_picker and focus() == 'picker'):
                     print('Returned from device confirmation.', flush=True)
                     return
                 time.sleep(1)
@@ -319,7 +321,7 @@ def file_round_trip():
     wait_label('Protect your backup', 'Proteja seu backup')
     type_secret(password, 2)
     tap('Choose where to save', 'Escolher onde salvar')
-    confirm(pin)
+    confirm(pin, allow_picker=True)
     picker(True)
     wait_label('Backup saved and checked. Check that it synced before switching phones.',
                'Backup salvo e conferido. Confira a sincronização antes de trocar de celular.')

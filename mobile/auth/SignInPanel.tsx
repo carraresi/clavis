@@ -4,7 +4,7 @@ import {
   StyleSheet, Text, TextInput, useColorScheme, View,
 } from 'react-native'
 import Svg, { Circle, Path } from 'react-native-svg'
-import { emailCode, validEmail } from './flow'
+import { emailCode, validEmail } from '../ui/email'
 import type { SignInRequest, SignInResult } from './flow'
 
 export type Language = 'pt-BR' | 'en'

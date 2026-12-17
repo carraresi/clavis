@@ -1,3 +1,4 @@
+import { validEmail } from '../ui/email.ts'
 import type { useSignIn } from '@clerk/expo'
 
 type SignIn = ReturnType<typeof useSignIn>['signIn']
@@ -6,16 +7,6 @@ export type SignInRequest =
   | { type: 'verify', code: string }
   | { type: 'resend' | 'restart' | 'passkey' }
 export type SignInResult = 'sent' | 'restart' | 'complete' | 'extra' | 'failed'
-
-// Accept common mail formatting without truncating longer or ambiguous codes.
-export function emailCode (input: string): string | undefined {
-  const digits = input.replace(/[\s-]/g, '')
-  return /^\d{0,6}$/.test(digits) ? digits : undefined
-}
-
-export function validEmail (input: string) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.trim())
-}
 
 // This pilot signs in existing accounts only. No fallback may silently sign up,
 // skip a challenge, enrol a credential or unlock a wallet.
