@@ -11,11 +11,13 @@ Pick a small change that makes a particular decision easier for someone using a 
 | Recovery exercise and practice payment fees | [web/practice.js](web/practice.js) |
 | English and Brazilian Portuguese | [web/locales](web/locales) |
 | Recovery screens and icons | [web/view.js](web/view.js) and [web/icons.js](web/icons.js) |
+| Exercise progress, backup plans and checklist screens | [web/journey.js](web/journey.js) and [web/journey-view.js](web/journey-view.js) |
+| Local server and offline build | [scripts/server.js](scripts/server.js) and [scripts/standalone.js](scripts/standalone.js) |
 | Keyboard focus, language and theme | [web/main.js](web/main.js) |
 | Layout | [web/styles.css](web/styles.css) |
 | Checks | [test](test) |
 
-Use English for code, documentation, issues and pull requests. Write interface text in both English and Brazilian Portuguese. Keep names, amounts, warnings and button outcomes consistent. Read each translation aloud. Use the term a wallet owner would look for on the screen.
+Use English for code, primary documentation, issues and pull requests. Keep the [Portuguese quick start](docs/pt-BR.md) in sync when setup or exercise steps change. Write interface text in both English and Brazilian Portuguese. Keep names, amounts, warnings and button outcomes consistent. Read each translation aloud. Use the term a wallet owner would look for on the screen.
 
 ## Before opening a pull request
 
