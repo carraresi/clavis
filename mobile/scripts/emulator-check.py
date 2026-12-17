@@ -69,15 +69,22 @@ def wait_label(*labels):
         # Classify startup failures in memory. Never print raw logs or user values.
         crash = adb('logcat', '-b', 'crash', '-d').decode(errors='replace') + '\n' + adb('logcat', '-b', 'main', '-d').decode(errors='replace')
         crash = '\n'.join(row for row in crash.splitlines() if re.search(r'bare|WDK|ReactNativeJS|DEBUG |libc +:|Abort message|worklet|FATAL EXCEPTION', row, re.I))
+        # No wallet yet. Show only known startup keywords in their original order.
+        vocabulary = set('''error uncaught exception abort message fatal java lang javascript runtime for on in at with of not is cannot able unable to could find no such file or directory failed load addon registered by module unsupported unknown new symbol missing permission denied invalid argument not permitted access operation read write open socket bind listen connect address family network internet system process getuid setuid getgid gid uid linux os errno port function global object path platform host android native code builtin expected invalid name value reference import require memory limit stack out heap allocation sandbox signal warning worklet barekit v8 js ipc main undefined has does exist implementation package source line thrown resolved resolution export file byte bytes string handler init initialization constructor null unhandled exit bad syntax exception buffer key size start starting created failure called dlopen error abort unsupported error virtual device lib dependency check library version class typeerror syntaxerror rangeerror referenceerror error eperm eacces enoent einval enosys eisdir eaddrinuse eafnosupport epipe ebadf uv run assert syscall terminating reason libc libcxx malloc illegal denied from was thread to disabled could initialize'''.split())
+        for row in crash.splitlines():
+            if not re.search(r'uncaught|worklet|bare|abort message',row,re.I): continue
+            words = re.findall(r'[a-zA-Z0-9._-]+', row.lower())
+            known = [w for w in words if w in vocabulary or w.startswith(('bare-', 'libbare', 'err_', 'uv_', 'js_', 'wdk-', 'libuv', 'libc.', 'eacces'))]
+            if known and 'libbare-kit.so' not in known: print('Startup keywords', ' '.join(known)[:200])
         for kind in ['assertion failed', 'assert', 'zygote', 'not available', 'UnhandledPromiseRejection',
                      'module_not_found', 'failed', 'libuv', 'not registered', 'Unable to load', 'CANNOT_LOAD',
                      'not defined', 'unhandled rejection', 'invalid argument', 'Fatal error', 'Worklet',
                      'addon registered', 'abort called', 'check failed', 'snapshot', 'external reference', 'entropy',
                      'unreachable', 'bare_module', 'SIGSEGV', 'stack', 'sandbox', 'mmap', 'symbol', 'v8::', 'ICU']:
             if kind.lower() in crash.lower(): print('Error category:', kind)
-        for pos in re.findall(r'#\\d+ pc ([a-f0-9]{6,16}) +[^\\n]*?libbare-kit.so', crash)[:10]:
+        for pos in re.findall(r'#\d+ pc ([a-f0-9]{6,16}) +[^\n]*?libbare-kit.so', crash)[:10]:
             print('Library offset:', pos)
-        for name in sorted(set(re.findall(r'\\b(?:lib[\\w.-]{2,64}\\.so|(?:bare_|uv_|js_|v8::|ERR_|MODULE_)[A-Za-z0-9_:]{3,76})', crash))):
+        for name in sorted(set(re.findall(r'\b(?:lib[\w.-]{2,64}\.so|(?:bare_|uv_|js_|v8::|ERR_|MODULE_)[A-Za-z0-9_:]{3,76})', crash))):
             print('Startup symbol:', name)
         for tag in ['Error:', 'Cannot find module', 'could not resolve', 'not found', 'not supported',
                     'addon', 'unhandled', 'uncaught', 'assertion', 'permission denied', 'unsupported',
