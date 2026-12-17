@@ -103,3 +103,16 @@ time.sleep(2)
 adb('shell', 'am', 'start', '-W', '-n', 'com.rodrigocarraresi.clavis.pilot.offline/.MainActivity')
 wait_label('Wallet locked', 'Carteira bloqueada')
 print('Test wallet created, locked, reopened with the emulator PIN and locked on background.')
+
+# A cold launch must not resume an unlocked wallet or create another one.
+app = 'com.rodrigocarraresi.clavis.pilot.offline'
+adb('shell', 'am', 'force-stop', app)
+adb('shell', 'am', 'start', '-W', '-n', app + '/.MainActivity')
+tap('Test recovery', 'Testar recuperação')
+wait_label('Wallet locked', 'Carteira bloqueada')
+tap('Unlock wallet', 'Desbloquear carteira')
+confirm(pin)
+wait_label('Test wallet unlocked', 'Carteira de teste aberta')
+tap('Lock wallet', 'Bloquear carteira')
+wait_label('Wallet locked', 'Carteira bloqueada')
+print('Cold launch required the device lock and reopened the existing test wallet.')

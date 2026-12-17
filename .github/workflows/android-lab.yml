@@ -3,6 +3,9 @@ on:
   push:
     branches: [feature/android-pilot]
     paths: ['mobile/**', '.github/workflows/android-lab.yml']
+  pull_request:
+    branches: [feature/test-transfers]
+    paths: ['mobile/**', '.github/workflows/android-lab.yml']
   workflow_dispatch:
 
 permissions:
@@ -12,6 +15,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   apk:
+    if: github.event_name != 'pull_request' || (github.head_ref == 'feature/android-pilot' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     defaults:
