@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { initial, reduce, assets, available, error, quantity, decimal, parseUnits,
+import { hasPracticeProgress, initial, reduce, assets, available, error, quantity, decimal, parseUnits,
   qrPayload, receiptUnits, sampleFee } from '../ui/practice.ts'
 
 test('funds require an explicit reference match and can never be imported', () => {
@@ -88,4 +88,17 @@ test('a lost fee balance blocks confirmation and cancelling keeps all funds', ()
   assert.equal(reduce(cancelled, { type: 'confirm' }), cancelled)
   assert.equal(cancelled.balances.USDT, 2000000n)
   assert.equal(cancelled.history.length, 0)
+})
+
+test('leaving requires confirmation after recovery even before the first transfer', () => {
+  const fresh = initial()
+  assert.equal(hasPracticeProgress(fresh), false)
+  const backup = reduce(fresh, { type: 'backup' })
+  const recovered = reduce(reduce(backup, { type: 'next' }), { type: 'match', mark: fresh.mark })
+  assert.equal(hasPracticeProgress(recovered), true)
+  const receiving = reduce(recovered, { type: 'start', direction: 'receive' })
+  const pending = reduce(receiving, { type: 'receive' })
+  const settled = reduce(pending, { type: 'settled', id: pending.pending.id })
+  assert.equal(settled.history.length, 1)
+  assert.equal(hasPracticeProgress(reduce(settled, { type: 'home' })), true)
 })

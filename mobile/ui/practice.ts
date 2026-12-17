@@ -27,6 +27,10 @@ export type Command =
   | { type: 'person', person: Person }
   | { type: 'amount', value: string }
 
+export function hasPracticeProgress (s: State): boolean {
+  return s.recovered || s.history.length > 0 || !!s.pending
+}
+
 export function initial (mark = '4726'): State {
   return {
     page: 'wallet', recovered: false, wrong: false, mark, asset: 'USDT',
