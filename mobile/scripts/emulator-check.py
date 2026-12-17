@@ -62,7 +62,18 @@ def wait_label(*labels):
     if process.returncode != 0 and labels[0] == 'Create test wallet':
         # The fresh emulator has not created a wallet or shown a backup.
         # Classify startup failures in memory. Never print raw logs or user values.
-        crash = adb('logcat', '-b', 'crash', '-d', '-t', '240').decode(errors='replace')
+        crash = adb('logcat', '-b', 'crash', '-b', 'main', '-d', '-t', '1500').decode(errors='replace')
+        crash = '\n'.join(row for row in crash.splitlines() if re.search(r'bare|WDK|ReactNativeJS|DEBUG |libc +:|Abort message|worklet|FATAL EXCEPTION', row, re.I))
+        for name in sorted(set(re.findall(r'\\b(?:lib[\\w.-]{2,64}\\.so|(?:bare_|uv_|js_|v8::|ERR_|MODULE_)[A-Za-z0-9_:]{3,76})', crash))):
+            print('Startup symbol:', name)
+        for tag in ['Error:', 'Cannot find module', 'could not resolve', 'not found', 'not supported',
+                    'addon', 'unhandled', 'uncaught', 'assertion', 'permission denied', 'unsupported',
+                    'ENOENT', 'undefined symbol', 'invalid', 'memory', 'snapshot', 'V8 Fatal', 'abort message',
+                    'out of bounds', 'dlopen', 'module resolution', 'unsupported engine', 'version mismatch',
+                    'bare_runtime', 'malloc', 'failed to load', 'Thread', 'crypto', 'sodium', 'b4a', 'libudx', 'stack overflow',
+                    'bare-fs', 'bare-os', 'bare-url', 'bare-path', 'bare-crypto', 'bare-buffer', 'bare-tcp', 'bare-tty',
+                    'ModuleError', 'SyntaxError', 'ReferenceError', 'Uncaught Exception', 'ERR_MODULE_NOT_FOUND']:
+            if tag.lower() in crash.lower(): print('Runtime marker:', tag)
         markers = ['JavascriptException', 'SecurityException', 'UnsatisfiedLinkError',
                    'OutOfMemoryError', 'NullPointerException', 'ClassNotFoundException',
                    'IllegalStateException', 'IllegalArgumentException', 'RuntimeException',
