@@ -126,16 +126,46 @@ def confirm(pin):
             time.sleep(2)
             if focus() != state:
                 continue
-            # No PIN data on the command line or in the workflow output.
-            subprocess.run(['adb', 'shell'], input=('input text ' + pin + '\\ninput keyevent KEYCODE_ENTER\\n').encode(),
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=20)
-            time.sleep(2)
+            # Only inspect the system prompt before typing, never write it to disk.
+            xml = adb('exec-out', 'uiautomator', 'dump', '/dev/tty').decode(errors='replace')
+            if '</hierarchy>' not in xml:
+                continue
+            root = ET.fromstring(xml.split('</hierarchy>')[0] + '</hierarchy>')
+            fields = [node for node in root.iter('node') if node.get('package') == 'com.android.systemui'
+                      and node.get('class') == 'android.widget.EditText']
+            names = set(re.findall(r'com.android.systemui:id/([A-Za-z_]+)', xml))
+            print('System controls:', sorted(names), 'field count:', len(fields), flush=True)
+            del xml, root
+            if len(fields) != 1 or focus() != 'credential':
+                continue
+            field = fields[0]
+            print('System input focused:', field.get('focused') == 'true', flush=True)
+            x, y, r, b = [int(n) for n in re.findall(r'\d+', field.get('bounds'))]
+            adb('shell', 'input', 'tap', str((x+r)//2), str((y+b)//2))
+            time.sleep(1)
+            if focus() != 'credential':
+                continue
+            # Deliver hardware digit events to the focused Android field.
+            # Never expose any digit or command line in CI logs.
+            for digit in pin:
+                if subprocess.run(['adb', 'shell', 'input', 'keyevent', 'KEYCODE_' + digit],
+                                  capture_output=True, timeout=15).returncode:
+                    raise RuntimeError('Android key event failed')
+                time.sleep(0.15)
+            time.sleep(1)
+            if focus() == 'credential':
+                adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
+            time.sleep(3)
             for _ in range(6):
                 if focus() == 'lab':
                     print('Returned from device confirmation.', flush=True)
                     return
                 time.sleep(1)
             print('After device confirmation:', focus(), flush=True)
+            if focus() == 'credential':
+                info = adb('shell', 'dumpsys', 'biometric')
+                print('System state:', sorted(set(re.findall(r'\b(?:STATE|BIOMETRIC_ERROR)_[A-Z_]+', info.decode(errors='replace')))), flush=True)
+                raise RuntimeError('System challenge still active')
             return
         time.sleep(1)
     raise RuntimeError('Expected Android credential challenge did not appear')
