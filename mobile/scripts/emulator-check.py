@@ -24,6 +24,8 @@ def public_screen():
 # Log only fixed, non-sensitive milestones. Never publish the view hierarchy,
 # arbitrary strings from the app, screenshots or Android logs.
 states = {
+    'Verify your identity on this device.': 'authenticating',
+    'Confirme sua identidade no aparelho.': 'authenticating',
     'Test recovery': 'start', 'Testar recuperação': 'start',
     'Checking for a wallet on this device…': 'checking',
     'Verificando a carteira neste aparelho…': 'checking',
@@ -79,13 +81,41 @@ def tap(*labels):
     adb('shell', 'input', 'tap', str((x + right) // 2), str((y + bottom) // 2))
 
 
+def focus():
+    windows = adb('shell', 'dumpsys', 'window', 'windows').decode(errors='replace')
+    current = next((r for r in windows.splitlines() if 'mCurrentFocus=' in r), '')
+    if any(name in current for name in ('BiometricPrompt', 'BiometricDialog', 'AuthContainer', 'ConfirmLock', 'BiometricAuthentication')):
+        return 'credential'
+    if 'com.rodrigocarraresi.clavis.pilot.offline' in current:
+        return 'lab'
+    if 'com.android.systemui' in current:
+        return 'system'
+    return 'other'
+
+
 def confirm(pin):
-    # Our own fresh AVD has a device credential and no biometric enrolment.
-    time.sleep(2)
-    for digit in pin:
-        adb('shell', 'input', 'keyevent', 'KEYCODE_' + digit)
-    adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
-    time.sleep(2)
+    # Only the single-use system challenge on the ephemeral CI emulator.
+    deadline = time.monotonic() + 22
+    seen = set()
+    while time.monotonic() < deadline:
+        state = focus()
+        ime = adb('shell', 'dumpsys', 'input_method')
+        keyboard = b'mInputShown=true' in ime or b'mIsInputViewShown=true' in ime
+        if (state, keyboard) not in seen:
+            print('Challenge focus:', state, 'keyboard:', keyboard, flush=True)
+            seen.add((state, keyboard))
+        if state == 'credential' or (state == 'system' and keyboard):
+            time.sleep(2)
+            if focus() != state:
+                continue
+            # No PIN data on the command line or in the workflow output.
+            subprocess.run(['adb', 'shell'], input=('input text ' + pin + '\\ninput keyevent KEYCODE_ENTER\\n').encode(),
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=20)
+            time.sleep(4)
+            print('After device confirmation:', focus(), flush=True)
+            return
+        time.sleep(1)
+    raise RuntimeError('Expected Android credential challenge did not appear')
 
 
 if (os.getenv('GITHUB_ACTIONS') != 'true' or os.getenv('ANDROID_SERIAL') != 'emulator-5554'
