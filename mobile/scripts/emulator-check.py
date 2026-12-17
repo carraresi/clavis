@@ -55,6 +55,11 @@ def wait_label(*labels):
             if node.get('text') in labels or node.get('content-desc') in labels:
                 print('Rendered', labels[0], flush=True)
                 return [int(n) for n in re.findall(r'\d+', node.get('bounds'))]
+        if labels[0] == 'Create test wallet' and subprocess.run(
+                ['adb', 'shell', 'pidof', 'com.rodrigocarraresi.clavis.pilot.offline'],
+                capture_output=True, timeout=10).returncode:
+            time.sleep(3)
+            break
         time.sleep(1)
     process = subprocess.run(['adb', 'shell', 'pidof', 'com.rodrigocarraresi.clavis.pilot.offline'],
                              capture_output=True, timeout=10, check=False)
@@ -62,8 +67,16 @@ def wait_label(*labels):
     if process.returncode != 0 and labels[0] == 'Create test wallet':
         # The fresh emulator has not created a wallet or shown a backup.
         # Classify startup failures in memory. Never print raw logs or user values.
-        crash = adb('logcat', '-b', 'crash', '-b', 'main', '-d', '-t', '1500').decode(errors='replace')
+        crash = adb('logcat', '-b', 'crash', '-d').decode(errors='replace') + '\n' + adb('logcat', '-b', 'main', '-d').decode(errors='replace')
         crash = '\n'.join(row for row in crash.splitlines() if re.search(r'bare|WDK|ReactNativeJS|DEBUG |libc +:|Abort message|worklet|FATAL EXCEPTION', row, re.I))
+        for kind in ['assertion failed', 'assert', 'zygote', 'not available', 'UnhandledPromiseRejection',
+                     'module_not_found', 'failed', 'libuv', 'not registered', 'Unable to load', 'CANNOT_LOAD',
+                     'not defined', 'unhandled rejection', 'invalid argument', 'Fatal error', 'Worklet',
+                     'addon registered', 'abort called', 'check failed', 'snapshot', 'external reference', 'entropy',
+                     'unreachable', 'bare_module', 'SIGSEGV', 'stack', 'sandbox', 'mmap', 'symbol', 'v8::', 'ICU']:
+            if kind.lower() in crash.lower(): print('Error category:', kind)
+        for pos in re.findall(r'#\\d+ pc ([a-f0-9]{6,16}) +[^\\n]*?libbare-kit.so', crash)[:10]:
+            print('Library offset:', pos)
         for name in sorted(set(re.findall(r'\\b(?:lib[\\w.-]{2,64}\\.so|(?:bare_|uv_|js_|v8::|ERR_|MODULE_)[A-Za-z0-9_:]{3,76})', crash))):
             print('Startup symbol:', name)
         for tag in ['Error:', 'Cannot find module', 'could not resolve', 'not found', 'not supported',
