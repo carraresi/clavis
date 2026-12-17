@@ -59,6 +59,18 @@ def wait_label(*labels):
     process = subprocess.run(['adb', 'shell', 'pidof', 'com.rodrigocarraresi.clavis.pilot.offline'],
                              capture_output=True, timeout=10, check=False)
     print('Offline lab process still running:', process.returncode == 0, flush=True)
+    if process.returncode and labels[0] == 'Create test wallet':
+        # Before wallet creation only. Never emit log lines or exception text.
+        crash = adb('logcat', '-b', 'crash', '-b', 'main', '-d').decode(errors='replace')
+        for row in crash.splitlines():
+            if 'uncaught' in row.lower() or 'abort message' in row.lower():
+                markers = ('Cannot find addon', 'Cannot find module', 'Cannot load addon',
+                           'ModuleTraverseError', 'bare-thread', 'bare-worker', 'bare-module',
+                           'TypeError', 'ReferenceError', 'SyntaxError', 'not a function',
+                           'not defined', 'sodium-native', 'unsupported', 'invalid')
+                kinds = [m for m in markers if m.lower() in row.lower()]
+                if kinds:
+                    print('Pre-wallet startup markers:', kinds)
     raise RuntimeError('Missing public screen ' + labels[0])
 
 
