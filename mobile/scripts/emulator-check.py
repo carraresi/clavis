@@ -12,7 +12,7 @@ def adb(*args):
 
 
 def public_screen():
-    # Only called on public navigation screens, never during a PIN or backup.
+    # Only used for public navigation. No PIN input or backup is captured.
     path = '/data/local/tmp/clavis-public.xml'
     try:
         adb('shell', 'uiautomator', 'dump', path)
@@ -50,15 +50,6 @@ def wait_label(*labels):
             time.sleep(1)
             continue
         for node in tree.iter('node'):
-            package = node.get('package', '')
-            if package not in seen:
-                seen.add(package)
-                print('Foreground:', package if re.fullmatch(r'(?:com\.(?:android|google\.android|rodrigocarraresi)\.[A-Za-z.]+|android)', package) else 'other', flush=True)
-            if node.get('resource-id') == 'android:id/aerr_wait':
-                print('Android reports a stalled process; waiting for it.', flush=True)
-                x, y, r, b = [int(n) for n in re.findall(r'\d+', node.get('bounds'))]
-                adb('shell', 'input', 'tap', str((x + r) // 2), str((y + b) // 2))
-                break
             for value in (node.get('text'), node.get('content-desc')):
                 if value in states and states[value] not in seen:
                     seen.add(states[value])
@@ -99,14 +90,7 @@ def focus():
         return 'credential'
     if 'com.rodrigocarraresi.clavis.pilot.offline' in current:
         return 'lab'
-    if 'com.android.systemui' in current:
-        return 'system'
-    for marker in ('ANR', 'Not Responding', 'Application Error', 'Launcher', 'launcher', 'permissioncontroller',
-                   'Settings', 'android.settings', 'SystemUI', 'StatusBar', 'google.android', 'SetupWizard',
-                   'InputMethod', 'Keyguard', 'LockScreen', 'android/', 'null', 'Attention', 'NotificationShade'):
-        if marker in current:
-            return marker
-    return 'other' if current else 'unknown'
+    return 'other'
 
 
 def confirm(pin):
@@ -120,8 +104,7 @@ def confirm(pin):
         if (state, keyboard) not in seen:
             print('Challenge focus:', state, 'keyboard:', keyboard, flush=True)
             seen.add((state, keyboard))
-        system_ime = any(name in ime for name in (b'packageName=com.android.systemui', b'packageName=com.android.settings'))
-        if keyboard and (state == 'credential' or system_ime):
+        if keyboard and state == 'credential':
             print('Credential keyboard ready', flush=True)
             time.sleep(2)
             if focus() != state:
@@ -132,9 +115,8 @@ def confirm(pin):
                 continue
             root = ET.fromstring(xml.split('</hierarchy>')[0] + '</hierarchy>')
             fields = [node for node in root.iter('node') if node.get('package') == 'com.android.systemui'
-                      and node.get('class') == 'android.widget.EditText']
-            names = set(re.findall(r'com.android.systemui:id/([A-Za-z_]+)', xml))
-            print('System controls:', sorted(names), 'field count:', len(fields), flush=True)
+                      and node.get('class') == 'android.widget.EditText'
+                      and node.get('resource-id') == 'com.android.systemui:id/lockPassword']
             del xml, root
             if len(fields) != 1 or focus() != 'credential':
                 continue
@@ -156,17 +138,12 @@ def confirm(pin):
             if focus() == 'credential':
                 adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
             time.sleep(3)
-            for _ in range(6):
+            for _ in range(15):
                 if focus() == 'lab':
                     print('Returned from device confirmation.', flush=True)
                     return
                 time.sleep(1)
-            print('After device confirmation:', focus(), flush=True)
-            if focus() == 'credential':
-                info = adb('shell', 'dumpsys', 'biometric')
-                print('System state:', sorted(set(re.findall(r'\b(?:STATE|BIOMETRIC_ERROR)_[A-Z_]+', info.decode(errors='replace')))), flush=True)
-                raise RuntimeError('System challenge still active')
-            return
+            raise RuntimeError('Android did not return to the lab after confirmation')
         time.sleep(1)
     raise RuntimeError('Expected Android credential challenge did not appear')
 
@@ -182,7 +159,9 @@ adb('shell', 'svc', 'power', 'stayon', 'true')
 adb('shell', 'wm', 'size', '720x1600')
 adb('shell', 'wm', 'density', '270')
 pin = str(100000 + secrets.randbelow(900000))
-adb('shell', 'locksettings', 'set-pin', pin)
+if subprocess.run(['adb', 'shell', 'locksettings', 'set-pin', pin],
+                  capture_output=True, timeout=25).returncode:
+    raise RuntimeError('Could not initialize the temporary emulator lock')
 # Match the physical-device checklist: establish the emulator lock before
 # the app first opens its secure storage. Keep confirmation checks intact.
 time.sleep(1)

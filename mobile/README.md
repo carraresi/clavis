@@ -6,7 +6,7 @@ The app presents digital dollars first, then bitcoin and tokenised gold. All amo
 
 ## Android runtime compatibility
 
-The Android lab uses react-native-bare-kit 0.15.6 (Bare 1.33.4). The npm overrides keep native worklet dependencies within that runtime’s API. Before signing, the build compares each linked Android addon's imports against the runtime shipped for both supported architectures. After installing, the emulator checks that reopening the app after process termination requires authentication again. Repeat both checks when updating the runtime or WDK.
+The Android lab uses react-native-bare-kit 0.15.6 (Bare 1.33.4). The npm overrides keep native worklet dependencies within that runtime’s API. For this offline Android build, use `EXPO_PUBLIC_CLAVIS_DEVICE_PILOT=1 node scripts/bundle-offline.mjs` in a clean, isolated npm install. The script defers bare-worker’s nested worker preparation until construction, because eager traversal loses the Android addon mapping on this runtime. It checks the exact dependency source, restores it after packaging and verifies the generated module. The address lab does not use nested workers. Revisit this workaround before enabling any features that require them. Before signing, the build compares each linked Android addon's imports against the runtime shipped for both supported architectures. After installing, the emulator checks that reopening the app after process termination requires authentication again. Repeat both checks when updating the runtime or WDK.
 
 ## Try Clavis Lab on Android
 
