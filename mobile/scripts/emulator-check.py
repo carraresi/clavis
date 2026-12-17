@@ -11,16 +11,6 @@ def adb(*args):
     return subprocess.check_output(['adb', *args], timeout=25)
 
 
-def public_screen():
-    # Only used for public navigation. No PIN input or backup is captured.
-    path = '/data/local/tmp/clavis-public.xml'
-    try:
-        adb('shell', 'uiautomator', 'dump', path)
-        return ET.fromstring(adb('exec-out', 'cat', path))
-    finally:
-        adb('shell', 'rm', '-f', path)
-
-
 # Log only fixed, non-sensitive milestones. Never publish the view hierarchy,
 # arbitrary strings from the app, screenshots or Android logs.
 states = {
@@ -45,7 +35,7 @@ def wait_label(*labels):
     deadline = time.monotonic() + 65
     while time.monotonic() < deadline:
         try:
-            tree = public_screen()
+            tree = live_tree()
         except (ValueError, ET.ParseError, subprocess.SubprocessError):
             time.sleep(1)
             continue
@@ -148,6 +138,141 @@ def confirm(pin):
     raise RuntimeError('Expected Android credential challenge did not appear')
 
 
+
+app = 'com.rodrigocarraresi.clavis.pilot.offline'
+
+
+def live_tree():
+    # Keep hierarchy data in memory. Never log field contents or export the XML.
+    xml = adb('exec-out', 'uiautomator', 'dump', '/dev/tty')
+    return ET.fromstring(xml.split(b'</hierarchy>')[0] + b'</hierarchy>')
+
+
+def press(node):
+    x, y, r, b = map(int, re.findall(r'\d+', node.get('bounds')))
+    adb('shell', 'input', 'tap', str((x+r)//2), str((y+b)//2))
+
+
+def cold_start():
+    adb('shell', 'am', 'force-stop', app)
+    adb('shell', 'am', 'start', '-W', '-n', app + '/.MainActivity')
+    tap('Test recovery', 'Testar recuperação')
+    wait_label('Wallet locked', 'Carteira bloqueada')
+    tap('Unlock wallet', 'Desbloquear carteira')
+
+
+def recover():
+    import json
+    tap('Restore test wallet', 'Recuperar carteira de teste')
+    tap('Use paper codes', 'Usar códigos em papel')
+    wait_label('Check reference', 'Conferir referência')
+    fields = [n for n in live_tree().iter('node') if n.get('package') == app and
+              n.get('class') == 'android.widget.EditText' and n.get('password') == 'true']
+    if len(fields) != 3:
+        raise RuntimeError('Expected three protected inputs')
+    source = subprocess.run(['node', 'scripts/disposable-source.mjs'], capture_output=True, timeout=40)
+    if source.returncode:
+        raise RuntimeError('Disposable WDK source failed')
+    values = json.loads(source.stdout)
+    del source
+    if [len(v) for v in values] != [16, 59, 43] or not all(
+            re.fullmatch('[a-zA-Z0-9_-]+', v) for v in values):
+        raise RuntimeError('Unexpected disposable fixture')
+    print('QR pair decoded, mixed pair rejected and independent WDK source closed.', flush=True)
+    for field, value in zip(fields, values):
+        if focus() != 'lab':
+            raise RuntimeError('Unexpected focus before disposable input')
+        press(field)
+        time.sleep(1)
+        # Pass only synthetic values over stdin, never in runner arguments or logs.
+        result = subprocess.run(['adb', 'shell', '-T'], input=('input text ' + value + '\n').encode(),
+                                capture_output=True, timeout=20)
+        if result.returncode:
+            raise RuntimeError('Synthetic entry failed')
+        time.sleep(1)
+        if b'mInputShown=true' in adb('shell', 'dumpsys', 'input_method'):
+            adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+        time.sleep(1)
+    del values, value
+    tap('Check reference', 'Conferir referência')
+    tap('Confirm and restore', 'Confirmar e recuperar')
+    confirm(pin)
+    wait_label('Wallet restored', 'Carteira recuperada')
+    cold_start()
+    confirm(pin)
+    wait_label('Test wallet unlocked', 'Carteira de teste aberta')
+    tap('Transfer or back up', 'Transferir ou criar cópia')
+    tap('Show QR A', 'Mostrar QR A')
+    confirm(pin)
+    # The SVG and reference are hidden from accessibility. Never capture pixels.
+    tap('Show part B', 'Mostrar parte B')
+    wait_label('B · Backup key', 'B · Chave da cópia')
+    adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
+    time.sleep(2)
+    adb('shell', 'am', 'start', '-W', '-n', app + '/.MainActivity')
+    wait_label('Wallet locked', 'Carteira bloqueada')
+    print('Offline restore, restart, unlock, both QR views and background lock passed.')
+
+
+def fingerprint():
+    adb('shell', 'am', 'start', '-W', '-a', 'android.settings.FINGERPRINT_ENROLL')
+    entered = False
+    touches = 0
+    for _ in range(22):
+        time.sleep(1)
+        windows = adb('shell', 'dumpsys', 'window').decode(errors='replace')
+        current = next((r for r in windows.splitlines() if 'mCurrentFocus=' in r), '')
+        page = re.search(r'com.android.settings/[\w.$]+', current)
+        if not page:
+            print('Waiting for settings', focus(), flush=True)
+            continue
+        print('Enrollment screen:', page.group(), flush=True)
+        if 'ConfirmLock' in current:
+            if not entered:
+                entered = True
+                for digit in pin:
+                    if subprocess.run(['adb', 'shell', 'input', 'keyevent', 'KEYCODE_' + digit],
+                                      capture_output=True, timeout=10).returncode:
+                        raise RuntimeError('Could not confirm emulator PIN')
+                adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
+                time.sleep(2)
+            continue
+        if 'Finish' in current and touches:
+            break
+        if 'FindSensor' in current or 'Enrolling' in current:
+            adb('emu', 'finger', 'touch', '1')
+            touches += 1
+            continue
+        nodes = list(live_tree().iter('node'))
+        actions = ['more', 'i agree', 'agree', 'next', 'continue', 'get started', 'use fingerprint']
+        choice = next((n for n in nodes if n.get('text', '').lower() in actions), None)
+        if choice is not None:
+            press(choice)
+        else:
+            print('No known action on enrollment screen.', flush=True)
+            adb('shell', 'input', 'swipe', '360', '1180', '360', '320')
+    else:
+        raise RuntimeError('Fingerprint enrollment did not complete')
+    print('Enrolled one simulated fingerprint.', flush=True)
+    cold_start()
+    for _ in range(15):
+        if focus() == 'credential':
+            break
+        time.sleep(1)
+    else:
+        raise RuntimeError('System biometric prompt missing')
+    time.sleep(2)
+    adb('emu', 'finger', 'touch', '2')
+    time.sleep(3)
+    if focus() != 'credential':
+        raise RuntimeError('Prompt did not remain after unregistered fingerprint')
+    adb('emu', 'finger', 'touch', '1')
+    wait_label('Test wallet unlocked', 'Carteira de teste aberta')
+    tap('Lock wallet', 'Bloquear carteira')
+    wait_label('Wallet locked', 'Carteira bloqueada')
+    print('Android rejected an unregistered fingerprint and accepted the enrolled one.')
+
+
 if (os.getenv('GITHUB_ACTIONS') != 'true' or os.getenv('ANDROID_SERIAL') != 'emulator-5554'
         or not any(adb('shell', 'getprop', name).strip() == b'1'
                    for name in ['ro.kernel.qemu', 'ro.boot.qemu'])
@@ -168,10 +293,16 @@ time.sleep(1)
 tap('Test recovery', 'Testar recuperação')
 wait_label('Create test wallet', 'Criar carteira de teste')
 wait_label('Restore test wallet', 'Recuperar carteira de teste')
+if os.getenv('CLAVIS_CHECK') == 'restore':
+    recover()
+    raise SystemExit(0)
 tap('Create test wallet', 'Criar carteira de teste')
 confirm(pin)
 wait_label('Test wallet unlocked', 'Carteira de teste aberta')
 tap('Lock wallet', 'Bloquear carteira')
+if os.getenv('CLAVIS_CHECK') == 'fingerprint':
+    fingerprint()
+    raise SystemExit(0)
 tap('Unlock wallet', 'Desbloquear carteira')
 confirm(pin)
 wait_label('Test wallet unlocked', 'Carteira de teste aberta')
@@ -182,12 +313,7 @@ wait_label('Wallet locked', 'Carteira bloqueada')
 print('Test wallet created, locked, reopened with the emulator PIN and locked on background.')
 
 # A cold launch must not resume an unlocked wallet or create another one.
-app = 'com.rodrigocarraresi.clavis.pilot.offline'
-adb('shell', 'am', 'force-stop', app)
-adb('shell', 'am', 'start', '-W', '-n', app + '/.MainActivity')
-tap('Test recovery', 'Testar recuperação')
-wait_label('Wallet locked', 'Carteira bloqueada')
-tap('Unlock wallet', 'Desbloquear carteira')
+cold_start()
 confirm(pin)
 wait_label('Test wallet unlocked', 'Carteira de teste aberta')
 tap('Lock wallet', 'Bloquear carteira')

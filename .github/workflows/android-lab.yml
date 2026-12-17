@@ -72,6 +72,12 @@ jobs:
           retention-days: 14
   emulator:
     needs: apk
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [pin, restore, fingerprint]
+    env:
+      CLAVIS_CHECK: ${{ matrix.mode }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -82,6 +88,24 @@ jobs:
         with:
           name: Clavis-Lab-Android
           path: mobile/dist/lab/
-      - name: Verify the APK and exercise a fresh Android screen lock
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        if: matrix.mode == 'restore'
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - if: matrix.mode == 'restore'
+        working-directory: mobile
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Prepare the independent QR decoder for synthetic images only
+        if: matrix.mode == 'restore'
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          npm pack jsqr@1.4.0 --ignore-scripts --pack-destination "$RUNNER_TEMP" --silent
+          cd "$RUNNER_TEMP"
+          tar -xOf jsqr-1.4.0.tgz package/dist/jsQR.js > decoder.cjs
+          echo "3325b0888fa4745c4e6940897d8c4f426fbaae76901fcbfe1871a04e90a51655  decoder.cjs" | sha256sum --check -
+          echo "CLAVIS_TEST_DECODER=$RUNNER_TEMP/decoder.cjs" >> "$GITHUB_ENV"
+      - name: Run the offline lab on a fresh Android emulator
         working-directory: mobile
         run: bash scripts/emulator-lab.sh

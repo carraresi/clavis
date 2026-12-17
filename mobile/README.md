@@ -10,6 +10,8 @@ The Android lab uses react-native-bare-kit 0.15.6 (Bare 1.33.4). The npm overrid
 
 ## Try Clavis Lab on Android
 
+[Guia em português para testar em dois celulares](TESTE-ANDROID.md)
+
 The offline lab has its own application ID, `com.rodrigocarraresi.clavis.pilot.offline`. It has no website session or internet permission. The account pilot below uses a separate ID and storage. Neither app imports money, history or credentials from the simulator.
 
 1. Use two Android phones with screen locks. Android 11 or later is recommended. Android 10 requires a strong biometric. The APK includes arm64-v8a and x86_64.
@@ -18,7 +20,13 @@ The offline lab has its own application ID, `com.rodrigocarraresi.clavis.pilot.o
 
 The download expires after 14 days. Each run uses a disposable signing key. A later build cannot update an earlier one in place. Uninstalling removes local wallet data. Check recovery on a second device before removing a build you still need. Never import a real wallet, send money or disable device security checks.
 
-The [build workflow](../.github/workflows/android-lab.yml) sets `EXPO_PUBLIC_CLAVIS_DEVICE_PILOT=1` in a clean environment. It rejects Clerk keys, builds a standalone release and checks its signature, package, permissions, native libraries and embedded bundle. The emulator uses a disposable screen lock to check creation, re-opening and background locking. Physical checks remain necessary for biometrics, storage, camera use and recovery between devices.
+The [build workflow](../.github/workflows/android-lab.yml) sets `EXPO_PUBLIC_CLAVIS_DEVICE_PILOT=1` in a clean environment. It rejects Clerk keys, builds a standalone release and checks its signature, package, permissions, native libraries and embedded bundle. Three disposable Android emulators run independent checks on the same APK.
+
+- **PIN** checks creation, re-opening and background locking.
+- **Fingerprint** enrolls a simulated fingerprint in Android Settings, verifies that another fingerprint leaves the challenge open and unlocks with the enrolled one.
+- **Restore** creates a regtest wallet in a separate Node process, encodes and decodes the two QR images in memory and rejects a mixed pair. The source exits before the emulator enters the decoded parts through the paper form. The app verifies the reference, restores, locks, reopens after a process restart and displays both backup screens. The test switches apps to check that the wallet locks again. The decoder is checksum-verified and never bundled into the app.
+
+Physical checks remain necessary for biometrics, storage, camera use and recovery between devices.
 
 ## Review the screens
 
