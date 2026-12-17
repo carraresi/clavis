@@ -26,7 +26,8 @@ test('the local server exposes the complete app and no project files', async t =
     if (file !== '/main.js') assert.doesNotMatch(source, /localStorage/);
     assert.doesNotMatch(source, /fetch\(|WebSocket|sessionStorage|document\.cookie/);
   }
-  for (const file of ['/.git/config', '/.env', '/docs/design.md', '/package.json', '/scripts/server.js']) {
+  for (const file of ['/.git/config', '/.env', '/docs/design.md', '/package.json', '/scripts/server.js',
+    '/payments/evm.js', '/payments/recovery.js', '/payments/bitcoin.js', '/payments/package.json']) {
     assert.equal((await fetch(url + file)).status, 404);
   }
   assert.equal((await fetch(url, { method: 'POST' })).status, 405);
