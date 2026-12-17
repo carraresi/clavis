@@ -2,6 +2,12 @@ import { startWallet, changeWallet, audiences } from './wallet.js';
 import { initialState, labels, assets } from './practice.js';
 
 export const milestones = ['gift', 'send', 'invest', 'recover', 'plan'];
+export function nextExercise(state) {
+  if (state.pending) return 'send';
+  if (state.invested) return 'invest';
+  return milestones.find(id => !state.done.includes(id));
+}
+
 export const progressMask = done => milestones.reduce((mask, id, index) =>
   done.includes(id) ? mask | (1 << index) : mask, 0);
 
@@ -31,7 +37,7 @@ function navigate(state, action) {
       return { ...state, answers: { ...state.answers, [state.audience]: row } };
     }
   }
-  if (state.page === 'journey' && action.startsWith('try-')) {
+  if (['home', 'journey'].includes(state.page) && action.startsWith('try-')) {
     const id = action.slice(4);
     if (id === 'plan') return jump('plan');
     if (id === 'recover') return { ...jump('lesson'), lesson: initialState() };
