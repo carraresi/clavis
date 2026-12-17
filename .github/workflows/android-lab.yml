@@ -1,0 +1,113 @@
+name: Android recovery lab
+on:
+  pull_request:
+    branches: [feature/test-transfers]
+    paths: ['mobile/**', '.github/workflows/android-lab.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: android-device-checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  apk:
+    if: github.event_name != 'pull_request' || (github.head_ref == 'feature/android-pilot' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_PUBLIC_CLAVIS_DEVICE_PILOT: '1'
+      EXPO_NO_DOTENV: '1'
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.gradle/wrapper/dists
+            ~/.gradle/caches/modules-2
+          key: android-lab-56-${{ hashFiles('mobile/package-lock.json') }}
+      - name: Check password protection and reject corrupted backup files
+        run: |
+          set -euo pipefail
+          javac -d "$RUNNER_TEMP" android-backup/{BackupEnvelope,EnvelopeCheck}.java
+          java -cp "$RUNNER_TEMP" com.clavis.lab.EnvelopeCheck
+      - name: Prepare an isolated Android project
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          node scripts/bundle-offline.mjs
+          npm run check
+          npm pack expo-template-bare-minimum@56.0.38 --ignore-scripts --pack-destination "$RUNNER_TEMP" --silent
+          template="$RUNNER_TEMP/expo-template-bare-minimum-56.0.38.tgz"
+          echo "51716d0835cb0b3f9787fc72cb68758fa98bf3e09e0bdc05386eb89b74870cb0  $template" | sha256sum --check -
+          NODE_ENV=production ./node_modules/.bin/expo prebuild --platform android --no-install --template "$template"
+          node scripts/prepare-android.mjs
+      - name: Build standalone release without production credentials
+        working-directory: mobile/android
+        env:
+          NODE_ENV: production
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          ./gradlew :app:assembleRelease --no-daemon --max-workers=3 \
+            -PreactNativeArchitectures=arm64-v8a,x86_64 \
+            -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+            -x lintVitalRelease --console plain
+      - name: Sign only the offline test APK and check its permissions
+        run: bash scripts/sign-lab.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: Clavis-Lab-Android
+          path: mobile/dist/lab/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
+  emulator:
+    needs: apk
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [pin, restore, fingerprint, file]
+    env:
+      CLAVIS_CHECK: ${{ matrix.mode }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: Clavis-Lab-Android
+          path: mobile/dist/lab/
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        if: matrix.mode == 'restore'
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - if: matrix.mode == 'restore'
+        working-directory: mobile
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Prepare the independent QR decoder for synthetic images only
+        if: matrix.mode == 'restore'
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --retry 3 --output decoder.cjs \
+            https://raw.githubusercontent.com/cozmo/jsQR/8e6a036beafa7053dd44b1b76ac578d22b1b3311/dist/jsQR.js
+          echo "3325b0888fa4745c4e6940897d8c4f426fbaae76901fcbfe1871a04e90a51655  decoder.cjs" | sha256sum --check -
+          echo "CLAVIS_TEST_DECODER=$RUNNER_TEMP/decoder.cjs" >> "$GITHUB_ENV"
+      - name: Run the offline lab on a fresh Android emulator
+        working-directory: mobile
+        run: bash scripts/emulator-lab.sh

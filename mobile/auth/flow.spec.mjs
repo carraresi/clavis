@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { emailCode, validEmail } from '../ui/email.ts'
 import { attempt } from './flow.ts'
 
 // The fake records method names only. It never creates a Clerk session or user.
@@ -72,4 +73,13 @@ test('extra factors, missing sessions and provider failures cannot signal succes
   assert.deepEqual(calls, [])
   signIn.finalize = async () => ({ error: new Error('offline') })
   assert.equal(await attempt(signIn, { type: 'passkey' }, true), 'failed')
+})
+
+test('email field and six-digit paste handle spaces without accepting unrelated digits', () => {
+  assert.ok(validEmail(' person@example.invalid '))
+  assert.ok(!validEmail('person@'))
+  assert.equal(emailCode('012 345'), '012345')
+  assert.equal(emailCode('012-345'), '012345')
+  assert.equal(emailCode('1234567'), undefined)
+  assert.equal(emailCode('code 123456'), undefined)
 })

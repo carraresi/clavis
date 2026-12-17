@@ -16,7 +16,10 @@ export function previousPage (page: Page): Page {
 }
 
 // Account identifiers and balances do not cross a change in session.
-export function accessMode (key?: string) {
+export function accessMode (key?: string, offline = false, packageName?: string) {
+  if (offline || packageName === 'com.rodrigocarraresi.clavis.pilot.offline') {
+    return offline && !key && packageName === 'com.rodrigocarraresi.clavis.pilot.offline' ? 'device' : 'blocked'
+  }
   if (!key) return 'preview'
   return /^pk_test_[a-zA-Z0-9_-]+={0,2}$/.test(key) ? 'development' : 'blocked'
 }

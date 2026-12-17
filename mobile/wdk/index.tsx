@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useLayoutEffect, useRef, useState } from 'react'
-import { AppState } from 'react-native'
+import { AppState, Platform } from 'react-native'
 import * as Crypto from 'expo-crypto'
 import * as Device from 'expo-local-authentication'
 import { WdkAppProvider, createSecureStorage, useAddresses, useWdkApp, useWalletManager } from '@tetherto/wdk-react-native-core'
@@ -28,7 +28,9 @@ async function deviceCheck (language: Props['language']): Promise<WalletError> {
     cancelLabel: pt ? 'Cancelar' : 'Cancel',
     biometricsSecurityLevel: 'strong',
     requireConfirmation: true,
-    disableDeviceFallback: false
+    // Android 10 cannot combine BIOMETRIC_STRONG with DEVICE_CREDENTIAL.
+    // Keep the strong requirement and use biometrics alone there.
+    disableDeviceFallback: Platform.OS === 'android' && Platform.Version < 30
   })
   if (result.success) {
     // iOS may finish the biometric callback just before the app becomes active.
@@ -142,6 +144,7 @@ function Account ({ userId, language, children }: Props) {
     open: async () => { await session.current?.open() },
     lock: () => { void session.current?.lock() },
     backup: async () => await session.current?.backup() ?? null,
+    restoreFile: async decrypt => await session.current?.restoreFile(decrypt) ?? false,
     restore: async input => await session.current?.restore(input) ?? false
   }
   if (state.status === 'INITIALIZING' || state.status === 'REINITIALIZING') {

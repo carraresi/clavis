@@ -1,3 +1,4 @@
+import { validEmail } from '../ui/email.ts'
 import type { useSignIn } from '@clerk/expo'
 
 type SignIn = ReturnType<typeof useSignIn>['signIn']
@@ -20,7 +21,7 @@ export async function attempt (
         return (await signIn.reset()).error ? 'failed' : 'restart'
       case 'send': {
         const emailAddress = request.email.trim()
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailAddress)) return 'failed'
+        if (!validEmail(emailAddress)) return 'failed'
         // Supplying an email already creates the attempt in Clerk's current API.
         if ((await signIn.emailCode.sendCode({ emailAddress })).error) return 'failed'
         return signIn.status === 'needs_first_factor' ? 'sent' : 'extra'

@@ -1,71 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createHash, randomBytes } from 'node:crypto'
-import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
+import { randomBytes } from 'node:crypto'
 import WDK from '@tetherto/wdk'
-import WalletManagerBtc from '@tetherto/wdk-wallet-btc'
-import { profile } from './profile.ts'
+import { phone } from './phone-fixture.mjs'
 import { makeTestBackup, restoreTestBackup, validBackup } from './recovery.ts'
 import { startSession } from './session.ts'
 
-// Exercise the pinned WDK worklet secret handlers. Only their Bare-native
-// crypto import is adapted to Node for this test. This cannot verify a
-// hardware keystore, the native worklet bridge or a real phone prompt.
-const require = createRequire(import.meta.url)
-const lib = dirname(require.resolve('@tetherto/pear-wrk-wdk/package.json'))
-function handlers () {
-  const bare = require.resolve('bare-crypto', { paths: [lib] })
-  const previous = require.cache[bare]
-  try {
-    require.cache[bare] = { id: bare, filename: bare, loaded: true, exports: require('node:crypto') }
-    return require(join(lib, 'src/handlers/secrets.js'))
-  } finally {
-    if (previous) require.cache[bare] = previous
-    else delete require.cache[bare]
-  }
-}
-const secrets = handlers()
-
-async function firstAddress (words) {
-  const manager = new WDK(words).registerWallet('bitcoin', WalletManagerBtc, profile.networks.bitcoin.config)
-  try { return await (await manager.getAccount('bitcoin', 0)).getAddress() }
-  finally { manager.dispose() }
-}
-
-function phone (seed, overrides = {}) {
-  let installed = seed
-  let temporary = null
-  const calls = []
-  const io = {
-    read: async () => { calls.push('read'); return installed },
-    async wrap (mnemonic) {
-      const result = await secrets.getSeedAndEntropyFromMnemonicHandler({ mnemonic })
-      try {
-        return {
-          encryptedEntropyBuffer: result.encryptedEntropyBuffer.toString('base64'),
-          encryptionKey: result.encryptionKey.toString('base64')
-        }
-      } finally {
-        for (const bytes of Object.values(result)) bytes.fill(0)
-      }
-    },
-    unwrap: async (copy, key) => {
-      calls.push('unwrap')
-      return secrets.getMnemonicFromEntropyHandler({
-        encryptedEntropy: Buffer.from(copy, 'base64'), encryptionKey: Buffer.from(key, 'base64')
-      })
-    },
-    sha256: async text => createHash('sha256').update(text).digest('hex'),
-    address: async () => firstAddress(temporary || installed),
-    temporary: async words => { calls.push('temporary'); temporary = words },
-    discard: () => { calls.push('discard'); temporary = null },
-    empty: async () => !installed,
-    save: async words => { calls.push('save'); installed = words },
-    ...overrides
-  }
-  return { io, calls }
-}
 const foreground = () => true
 const other = value => (value.startsWith('0') ? '1' : '0') + value.slice(1)
 
@@ -133,16 +73,80 @@ test('occupied, incomplete or unreadable slots are never replaced, even during a
   }
 })
 
-async function sessionFor (device, authenticate) {
+async function sessionFor (device, authenticate, lock = async () => {}) {
   const states = []
+  const snapshots = []
   const session = startSession({
-    foreground, lock: async () => {}, unlock: async () => {},
+    foreground, lock, unlock: async () => {},
     exists: async () => !(await device.io.empty()), authenticate,
     recovery: device.io
-  }, state => states.push(state.status))
+  }, state => { states.push(state.status); snapshots.push(state) })
   await session.initial
-  return { session, states }
+  return { session, states, snapshots }
 }
+
+test('the success notice belongs only to a verified, newly locked restore', async () => {
+  const record = await makeTestBackup(phone(WDK.getRandomSeedPhrase(12)).io, foreground)
+  const { session, snapshots } = await sessionFor(phone(null), async () => null)
+  assert.equal(await session.restore(record), true)
+  assert.deepEqual(snapshots.filter(s => s.restored), [{ status: 'locked', error: null, restored: true }])
+  await session.open()
+  await session.lock()
+  assert.equal(snapshots.at(-1).restored, undefined)
+  assert.equal(snapshots.filter(s => s.restored).length, 1)
+  await session.close()
+})
+
+test('malformed recovery fields never prompt and an approval applies only to the original codes', async () => {
+  const record = await makeTestBackup(phone(WDK.getRandomSeedPhrase(12)).io, foreground)
+  const device = phone(null)
+  let prompts = 0
+  const { session } = await sessionFor(device, async () => {
+    prompts++
+    record.reference = other(record.reference)
+    return null
+  })
+  for (const field of ['copy', 'key', 'reference']) {
+    const invalid = { ...record, [field]: [record[field]] }
+    assert.equal(validBackup(invalid), false)
+    assert.equal(await session.restore(invalid), false)
+  }
+  assert.equal(prompts, 0)
+  assert.equal(await session.restore(record), true)
+  assert.equal(prompts, 1)
+  await session.close()
+})
+
+test('a late storage error locks and rechecks the slot before allowing another restore', async () => {
+  const record = await makeTestBackup(phone(WDK.getRandomSeedPhrase(12)).io, foreground)
+  const device = phone(null)
+  const save = device.io.save
+  device.io.save = async words => {
+    await save(words)
+    throw new Error('late SDK error')
+  }
+  let locks = 0
+  const { session, states, snapshots } = await sessionFor(device, async () => null, async () => { locks++ })
+  assert.equal(await session.restore(record), false)
+  assert.equal(locks, 2)
+  assert.ok(!snapshots.some(s => s.restored))
+  assert.equal(states.at(-1), 'locked')
+  assert.equal(await session.restore(record), false)
+  assert.equal(device.calls.filter(call => call === 'save').length, 1)
+  await session.close()
+})
+
+test('a restore is not reported as successful when the final lock fails', async () => {
+  const record = await makeTestBackup(phone(WDK.getRandomSeedPhrase(12)).io, foreground)
+  let locks = 0
+  const { session, states } = await sessionFor(phone(null), async () => null, async () => {
+    if (++locks === 2) throw new Error('lock failed')
+  })
+  assert.equal(await session.restore(record), false)
+  assert.equal(states.at(-1), 'error')
+  assert.ok(!states.includes('ready'))
+  await session.close()
+})
 
 test('backup requires new device approval and a successful restore always locks', async () => {
   const a = phone(WDK.getRandomSeedPhrase(12))
@@ -206,4 +210,39 @@ test('a completed backup cannot cross an account switch while WDK is rewrapping'
   await closed
   assert.ok(!await pending)
   assert.deepEqual(a.calls, ['read'])
+})
+
+test('file decryption waits for device approval and an empty slot, then locks the restored wallet', async () => {
+  const record = await makeTestBackup(phone(WDK.getRandomSeedPhrase(12)).io, foreground)
+  let reads = 0
+  const decrypt = async () => { reads++; return record }
+  let consent = false
+  const device = phone(null)
+  const { session, states } = await sessionFor(device, async () => consent ? null : 'cancelled')
+  assert.equal(await session.restoreFile(decrypt), false)
+  assert.equal(reads, 0)
+  consent = true
+  assert.equal(await session.restoreFile(async () => { throw new Error('wrong password') }), false)
+  assert.ok(!device.calls.includes('save'))
+  assert.equal(await session.restoreFile(decrypt), true)
+  assert.equal(states.at(-1), 'locked')
+  assert.equal(await session.restoreFile(decrypt), false)
+  assert.equal(reads, 1)
+  await session.close()
+})
+
+test('backgrounding while opening a protected file invalidates it before WDK touches the data', async () => {
+  const record = await makeTestBackup(phone(WDK.getRandomSeedPhrase(12)).io, foreground)
+  const device = phone(null)
+  const { session } = await sessionFor(device, async () => null)
+  const started = Promise.withResolvers()
+  const pending = Promise.withResolvers()
+  const restoring = session.restoreFile(() => { started.resolve(); return pending.promise })
+  await started.promise
+  const lock = session.lock()
+  pending.resolve(record)
+  assert.equal(await restoring, false)
+  await lock
+  assert.deepEqual(device.calls, [])
+  await session.close()
 })

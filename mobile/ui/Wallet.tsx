@@ -4,7 +4,7 @@ import { Action, Body, Content, Heading, useBack, usePalette } from './shared'
 import { Icon, Coin } from './art'
 import type { Language, Asset } from './navigation'
 import { Hint, Line, Link, Note, Panel, QR, Success, Title } from './Parts'
-import { assets, available, decimal, error, initial, marks, parseUnits, people, personId, qrPayload,
+import { hasPracticeProgress, assets, available, decimal, error, initial, marks, parseUnits, people, personId, qrPayload,
   quantity, receiptUnits, reduce, sampleFee } from './practice'
 
 // The web review has a self-contained rehearsal state. It cannot open, read or
@@ -23,7 +23,13 @@ export function Wallet ({ language, onExit }: { language: Language, onExit: () =
   const q = (which: Asset, amount: bigint) => quantity(which, amount, language)
   const format = (amount: bigint) => q(asset, amount)
   const home = () => dispatch({ type: 'home' })
-  const back = () => page === 'wallet' ? onExit() : dispatch({ type: 'back' })
+  const [leaving, setLeaving] = useState(false)
+  const requestExit = () => hasPracticeProgress(s) ? setLeaving(true) : onExit()
+  const back = () => {
+    if (leaving) setLeaving(false)
+    else if (page === 'wallet') requestExit()
+    else dispatch({ type: 'back' })
+  }
   useBack(back)
   useEffect(() => {
     if (!s.pending) return
@@ -147,7 +153,7 @@ export function Wallet ({ language, onExit }: { language: Language, onExit: () =
           'Receive some test funds before sending. Leave enough for the fee too.') :
           t('Você usou todo o saldo de ETH de teste para taxas. Saia da prévia e comece de novo.', 'Your test ETH for fees has run out. Exit the preview and start again.')}</Body>
         {max === 0n ? <Action label={t('Receber de Alex', 'Receive from Alex')} onPress={() => start('receive')}/> :
-          <Action label={t('Sair da prévia', 'Exit preview')} onPress={onExit}/>}
+          <Action label={t('Sair da prévia', 'Exit preview')} onPress={requestExit}/>}
       </> : <>
         <Title>{t('Para quem?', 'Who is it for?')}</Title>
         <View style={styles.row}>
@@ -181,6 +187,14 @@ export function Wallet ({ language, onExit }: { language: Language, onExit: () =
     </>
   }
 
+  if (leaving) return <Content key="exit">
+    <Heading>{t('Sair e apagar este exercício?', 'Exit and clear this exercise?')}</Heading>
+    <Body>{t('Você perderá o progresso, o saldo fictício e o histórico deste exercício.',
+      'You’ll lose your progress, practice balance and activity for this exercise.')}</Body>
+    <Action label={t('Continuar praticando', 'Keep practising')} onPress={() => setLeaving(false)}/>
+    <Action quiet label={t('Sair e apagar', 'Exit and clear')} onPress={onExit}/>
+  </Content>
+
   if (page !== 'wallet' && page !== 'security') return <Content key={page}>
     {page !== 'pending' && page !== 'done' && page !== 'restored' &&
       <Link onPress={back}>{page === 'review' || page === 'match' ? t('Voltar', 'Back') : labels.wallet}</Link>}
@@ -200,7 +214,7 @@ export function Wallet ({ language, onExit }: { language: Language, onExit: () =
         <Note icon="lock" title={t('Cópia de segurança', 'Wallet backup')}
           detail={t('Guarde as duas partes em lugares distintos. Quem tiver as duas poderá abrir a carteira. A Clavis nunca pede esses códigos pelo suporte.',
             'Keep the two parts in separate places. Anyone with both can access the wallet. Clavis support will never ask for these codes.')}/>
-        <Action label={t('Sair da prévia', 'Exit preview')} onPress={onExit}/>
+        <Action label={t('Sair da prévia', 'Exit preview')} onPress={requestExit}/>
         <Hint>{t('Ao sair, você apaga o saldo e o histórico deste exercício.', 'Leaving clears this exercise’s balance and activity.')}</Hint>
       </> : <>
         <View style={styles.card}>

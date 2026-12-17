@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, View } from 'react-native'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ActivityIndicator, Platform, View } from 'react-native'
 import { usePreventScreenCapture } from 'expo-screen-capture'
 import { AccountGate, type Account } from './auth/AccountGate'
 import { useLocalWallet, WalletProvider } from './wdk'
 import type { Language } from './ui/navigation'
 import { Icon } from './ui/art'
 import { Action, Body, Content, Heading, usePalette } from './ui/shared'
+import { documents, FileBackup } from './FileBackup'
 import { DeviceRecovery } from './DeviceRecovery'
 
 type Props = {
@@ -30,19 +31,67 @@ export function Access (props: Props) {
   )
 }
 
-function DeviceAccess ({ account, language }: { account: Account, language: Language }) {
-  const { status, error, open, lock } = useLocalWallet()
+// The device-only APK has its own Android application ID and no network permission.
+// It never constructs a Clerk identity or opens an existing account wallet.
+export function LocalAccess ({ language, onBack }: { language: Language, onBack: () => void }) {
+  usePreventScreenCapture('clavis-device')
+  return <WalletProvider userId="offline-lab-v1" language={language}>
+    <DeviceAccess language={language} onBack={onBack}/>
+  </WalletProvider>
+}
+
+function DeviceAccess ({ account, language, onBack }: { account?: Account, language: Language, onBack?: () => void }) {
+  const { status, error, open, lock, restored } = useLocalWallet()
   const t = (pt: string, en: string) => language === 'pt-BR' ? pt : en
   const { active } = usePalette()
   const [enrolment, setEnrolment] = useState<'idle' | 'pending' | 'confirmed' | 'failed'>('idle')
   const [recovery, setRecovery] = useState<'backup'|'restore'|null>(null)
   useEffect(() => { setRecovery(null) }, [status])
+  const [file, setFile] = useState<string | null | undefined>(undefined)
+  const [result, setResult] = useState<'saved' | 'cancelled' | 'failed' | null>(null)
+  const fileAvailable = !account && !!documents
+  const closeFile = useCallback(() => setFile(undefined), [])
+  const selecting = useRef(false)
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
+  // The Android picker backgrounds the app and locks WDK. Only a sealed
+  // envelope may outlive that transition. Never auto-unlock on return.
+  async function choose (sealed = '') {
+    if (!documents || !fileAvailable || selecting.current) return
+    selecting.current = true
+    setFile(undefined)
+    setRecovery(null)
+    setResult(null)
+    try {
+      const response = await documents.choose(sealed)
+      if (!mounted.current) return
+      if (!response) setResult('cancelled')
+      else if (sealed) setResult(response === 'verified' ? 'saved' : 'failed')
+      else setFile(response)
+    } catch { if (mounted.current) setResult('failed') }
+    finally { selecting.current = false }
+  }
+  const feedback = result && <View accessibilityLiveRegion="polite">
+    <Body>{result === 'saved' ? t('Backup salvo e conferido. Confira a sincronização antes de trocar de celular.',
+      'Backup saved and checked. Check that it synced before switching phones.') :
+      result === 'cancelled' ? t('Seleção cancelada.', 'Selection cancelled.') :
+      t('Não foi possível conferir o arquivo. Tente de novo e mantenha sua cópia anterior.',
+        'Could not verify the file. Try again and keep your previous backup.')}</Body>
+  </View>
   const inFlight = useRef(false)
   const enrolling = enrolment === 'pending'
-  const hasPasskey = account.hasPasskey || enrolment === 'confirmed'
+  const hasPasskey = account?.hasPasskey || enrolment === 'confirmed'
 
   // The account gate hides the wallet and handles retry if revocation fails.
-  const signOut = () => account.signOut().catch(() => {})
+  const signOut = () => {
+    if (account) return account.signOut().catch(() => {})
+    lock()
+    onBack?.()
+  }
+  const exitLabel = account ? t('Sair da conta', 'Sign out') : t('Voltar ao início', 'Back to start')
 
   async function verifyDevice () {
     if (inFlight.current) return
@@ -53,7 +102,7 @@ function DeviceAccess ({ account, language }: { account: Account, language: Lang
   }
 
   async function enrol () {
-    if (inFlight.current) return
+    if (inFlight.current || !account) return
     inFlight.current = true
     setEnrolment('pending')
     try {
@@ -66,27 +115,32 @@ function DeviceAccess ({ account, language }: { account: Account, language: Lang
     }
   }
 
+  if (fileAvailable && file !== undefined && (file === null ? status === 'ready' : status === 'new')) {
+    return <FileBackup file={file} language={language} cancel={closeFile} save={choose}/>
+  }
   if ((status === 'ready' && recovery === 'backup') || (status === 'new' && recovery === 'restore')) {
-    return <DeviceRecovery language={language} mode={recovery} onBack={() => setRecovery(null)} />
+    return <DeviceRecovery language={language} mode={recovery} openFile={fileAvailable ? () => choose() : undefined} onBack={() => setRecovery(null)} />
   }
   if (status === 'ready') {
     return <Content>
       <Icon name="shield" size={42} color={active}/>
       <Heading>{t('Carteira de teste aberta', 'Test wallet unlocked')}</Heading>
-      <Body>{t('Esta carteira usa uma rede de teste do Bitcoin. Os pagamentos ficam desativados até validarmos a recuperação em dois aparelhos.',
-        'This wallet uses a Bitcoin test network. Payments stay disabled until we verify recovery across two phones.')}</Body>
-      <Action label={t('Criar cópia de segurança', 'Back up test wallet')} onPress={() => setRecovery('backup')}/>
-      <Body>{t('Para testar a recuperação, use outro celular com o aplicativo do piloto. Na tela de criação, escolha “Recuperar carteira de teste”.',
-        'To test recovery, use another phone with the pilot app. Choose “Restore test wallet” on the setup screen.')}</Body>
-      <Body>{hasPasskey ? t('Sua chave de acesso protege a entrada na conta. Guarde a cópia da carteira separadamente.',
-        'Your passkey protects account sign-in. Store the wallet backup separately.') : t('Guarde os dois códigos em locais separados.',
-        'Store the two codes separately.')}</Body>
+      {feedback}
+      <Body>{t('Use apenas para testes. Os pagamentos estão desativados.',
+        'For testing only. Payments are disabled.')}</Body>
+      {fileAvailable && <>
+        <Action label={t('Salvar backup', 'Save backup')} onPress={() => { setResult(null); setFile(null) }}/>
+        <Body>{t('Com um arquivo e uma senha, você pode recuperar a carteira mesmo se perder este celular.',
+          'A file and a password let you recover your wallet even if you lose this phone.')}</Body>
+      </>}
+      <Action quiet={fileAvailable} label={fileAvailable ? t('Usar QR ou papel', 'Use QR or paper') :
+        t('Transferir ou criar cópia', 'Transfer or back up')} onPress={() => { setResult(null); setRecovery('backup') }}/>
       <Action quiet label={t('Bloquear carteira', 'Lock wallet')} onPress={lock}/>
-      <Action quiet label={t('Sair da conta', 'Sign out')} onPress={signOut}/>
+      <Action quiet label={exitLabel} onPress={signOut}/>
     </Content>
   }
 
-  const exit = <Action quiet label={t('Sair da conta', 'Sign out')} onPress={signOut} disabled={enrolling} />
+  const exit = <Action quiet label={exitLabel} onPress={signOut} disabled={enrolling} />
   if (status === 'loading' || status === 'authenticating') {
     return <Content>
       <ActivityIndicator size="large" color={active} />
@@ -100,8 +154,8 @@ function DeviceAccess ({ account, language }: { account: Account, language: Lang
     // Retry only the local lookup. Creating a wallet needs a separate choice.
     return <Content>
       <Heading>{t('Carteira indisponível', 'Wallet unavailable')}</Heading>
-      <Body>{t('Não foi possível verificar a carteira neste aparelho. Desbloqueie o aparelho e tente de novo.',
-        'We couldn’t check the wallet on this device. Unlock your device and try again.')}</Body>
+      <Body>{t('Desbloqueie o celular e tente de novo. Se o problema continuar, feche e abra o aplicativo sem apagar os dados.',
+        'Unlock your phone and try again. If the problem persists, close and reopen the app without clearing its data.')}</Body>
       <Action label={t('Tentar de novo', 'Try again')} onPress={lock} disabled={enrolling} />
       {exit}
     </Content>
@@ -109,7 +163,10 @@ function DeviceAccess ({ account, language }: { account: Account, language: Lang
 
   const creating = status === 'new'
   const notice = error === 'unavailable'
-    ? t('Configure o bloqueio de tela ou a biometria nos ajustes do aparelho e tente de novo.',
+    ? Platform.OS === 'android' && Platform.Version < 30
+      ? t('No Android 10, você precisa de biometria forte. Verifique as opções de segurança do celular.',
+        'Android 10 requires strong biometrics. Check your phone’s security settings.')
+      : t('Configure o bloqueio de tela ou a biometria nos ajustes do aparelho e tente de novo.',
       'Set up a screen lock or biometrics in your device settings and try again.')
     : error === 'cancelled'
       ? t('Verificação cancelada. Tente de novo quando quiser.', 'Verification cancelled. You can try again at any time.')
@@ -118,8 +175,11 @@ function DeviceAccess ({ account, language }: { account: Account, language: Lang
         : null
   return <Content>
     <Icon name={creating ? 'wallet' : 'lock'} color={active} size={42} />
-    <Heading>{creating ? t('Sua carteira de teste', 'Your test wallet') : t('Carteira bloqueada', 'Wallet locked')}</Heading>
-    <Body>{creating
+    <Heading>{restored ? t('Carteira recuperada', 'Wallet restored') :
+      creating ? t('Sua carteira de teste', 'Your test wallet') : t('Carteira bloqueada', 'Wallet locked')}</Heading>
+    {feedback}
+    <Body>{restored ? t('A referência confere. A carteira está bloqueada neste celular. Desbloqueie para concluir o teste.',
+      'The reference matches. Your wallet is locked on this phone. Unlock it to finish the test.') : creating
       ? t('Confirme sua identidade para criar uma carteira neste aparelho. Use apenas para testes. Nunca envie dinheiro real.',
         'Verify your identity to create a wallet on this device. Only use it for testing. Never send real money.')
       : t('Confirme sua identidade neste aparelho para abrir a carteira de teste.',
@@ -129,12 +189,15 @@ function DeviceAccess ({ account, language }: { account: Account, language: Lang
       label={creating ? t('Criar carteira de teste', 'Create test wallet') : t('Desbloquear carteira', 'Unlock wallet')} />
     {creating && <Action quiet disabled={enrolling} label={t('Recuperar carteira de teste', 'Restore test wallet')}
       onPress={() => setRecovery('restore')}/>}
-    <Body>{creating
+    <Body>{creating && fileAvailable
+      ? t('Trocou de celular? Recupere sua carteira com o arquivo e a senha, os códigos em papel ou o celular antigo.',
+        'New phone? Restore with your file and password, paper codes or your old phone.')
+      : creating
       ? t('Já tem os códigos do piloto? Escolha recuperar antes de criar outra carteira. Nunca digite aqui as palavras de uma carteira real.',
         'Already have pilot codes? Restore before creating another wallet. Never enter recovery words from a real wallet here.')
       : t('A carteira fica protegida neste aparelho. Abra a carteira para criar uma cópia de segurança.',
         'Your wallet is protected on this device. Unlock it to create a backup.')}</Body>
-    {account.passkeysEnabled && !hasPasskey &&
+    {account?.passkeysEnabled && !hasPasskey &&
       <Action quiet disabled={enrolling} onPress={enrol}
         label={enrolling ? t('Aguardando confirmação…', 'Waiting for confirmation…')
           : t('Criar chave de acesso para a conta', 'Create a passkey for your account')} />}
