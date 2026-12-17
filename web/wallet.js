@@ -47,8 +47,8 @@ export function changeWallet(s, action) {
     if (audiences.includes(action)) return { ...s, audience: action };
     if (action === 'practise') return go('lesson', { lesson: initialState() });
   }
+  if (action === 'privacy' && ['home', 'history'].includes(s.page)) return { ...s, hidden: !s.hidden };
   if (s.page === 'home') {
-    if (action === 'privacy') return { ...s, hidden: !s.hidden };
     if (action === 'receive') return go('receive');
     if (action === 'send') return s.pending ? go('pending') : openAmounts(s, 'send', 2500);
     if (action === 'invest') return s.invested ? go('position') : openAmounts(s, 'invest', 10000);
