@@ -53,9 +53,7 @@ A website embedding Clavis can use the five completion flags to resume practice 
 
 ## Project status
 
-**Available on main** · The simulator runs locally and offline with fictional funds.
-
-**In development** · The [WDK payment tests](https://github.com/carraresi/clavis/pull/6) and [Android recovery pilot](https://github.com/carraresi/clavis/pull/10) use disposable test wallets. They are separate from the simulator. Never use real funds or an existing wallet backup.
+The [mobile pilot](mobile/README.md) separates email or passkey sign-in from device verification and a local WDK wallet. You can review the screens in both languages without credentials. Payments and recovery remain disabled.
 
 The [WDK payments experiment](payments/README.md) runs separately from the simulator. It tests recovery and signed transfers with disposable keys, a local chain and an offline Bitcoin client. It cannot accept deposits. Its scope is sending, receiving and recovering access. No investment features are planned for the payments app.
 
