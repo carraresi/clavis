@@ -53,9 +53,9 @@ A website embedding Clavis can use the five completion flags to resume practice 
 
 ## Project status
 
-The [mobile pilot](mobile/README.md) separates email or passkey sign-in from device verification and a local WDK wallet. You can review the screens in both languages without credentials. The native app can back up and restore a disposable Bitcoin regtest wallet. Payment access remains disabled.
+The [mobile pilot](mobile/README.md) separates email or passkey sign-in from device verification and a local WDK wallet. You can review the screens in both languages without credentials. The native app can back up and restore a disposable Bitcoin regtest wallet. The screen review lets you practise sending and receiving. Payments with the device wallet remain disabled.
 
-The [WDK payments experiment](payments/README.md) runs separately from the simulator. It tests recovery and signed transfers with disposable keys, a local chain and an offline Bitcoin client. It cannot accept deposits. Its scope is sending, receiving and recovering access. No investment features are planned for the payments app.
+The [WDK payments experiment](payments/README.md) runs separately from the simulator. It tests recovery and signed transfers with disposable keys, a local token network and a disposable Bitcoin regtest node in CI. It cannot accept deposits. Its scope is sending, receiving and recovering access. No investment features are planned for the payments app.
 
 ## Find your way around
 

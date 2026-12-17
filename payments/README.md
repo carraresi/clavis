@@ -13,7 +13,7 @@ npm ci --ignore-scripts
 npm test
 ```
 
-Tests require no API keys, wallet credentials, RPC settings, cloud service or funded account. Installation downloads pinned packages. The token test launches a local Anvil process on a random loopback port with no prefunded accounts and no fork. It runs only in the development environment. The overrides pin patched transitive dependencies for the wallet provider and the development compiler.
+The default offline tests require no API keys, wallet credentials, RPC settings, cloud service or funded account. Installation downloads pinned packages. The token test launches a local Anvil process on a random loopback port with no prefunded accounts and no fork. It runs only in the development environment. The overrides pin patched transitive dependencies for the wallet provider and the development compiler.
 
 ## What the tests establish
 
@@ -21,12 +21,19 @@ Tests require no API keys, wallet credentials, RPC settings, cloud service or fu
 | --- | --- | --- |
 | Practice handoff | Only `en` or `pt-BR` reaches the create-or-restore choice. The test rejects transferring a state object. | Verified app links and native screens. No production button is enabled. |
 | Recovery | WDK Utils encrypts a fresh mnemonic in memory. A fresh WDK instance decrypts it, derives the original address and signs a payment. Wrong secrets and altered ciphertext fail. | Recovery on another device and in a compatible independent wallet, without a Clavis session. |
-| Bitcoin | The WDK Bitcoin module derives a native SegWit regtest address at `m/84'/1'/0'/0/0`. It quotes a fee, builds and signs a 25,000 sat payment and decodes the recipient output. | A real node must validate the spend and confirm it. The in-memory client supplies a nonexistent input and reports pending only. |
+| Bitcoin | The WDK Bitcoin module derives a native SegWit regtest address at `m/84'/1'/0'/0/0`. It quotes a fee, builds and signs a 25,000 sat payment and decodes the recipient output. | The separate Core test below checks inclusion. The in-memory client can report only a pending spend. |
 | Digital dollars and gold | The WDK EVM module uses `m/44'/60'/0'/0/0` on local chain 31337. It signs two ERC-20 transfers and checks receipts and both balances. | These are local six-decimal fixtures. They do not reproduce the issuers’ contracts, restrictions, liquidity or fees. No production chain has been chosen. |
 
 The dollar check moves 25 units. The gold check moves 0.005 units. These are test quantities with no value. The recipient has tokens but lacks native gas. The reverse transfer must stop before signing. A second confirmation of the original review must also fail.
 
 Only the SDK controls keys and signs wallet payments. Solidity, OpenZeppelin and Anvil build the local token fixtures. The test harness keeps a temporary recovery secret in the same process solely to verify the round trip. It cannot provide durable backup, hardware isolation or reliable erasure of JavaScript strings.
+
+## Reproduce the recovery and transfer checks
+
+- The recovery process test creates a disposable encrypted WDK Utils backup in process A. Process B has no inherited environment or original wallet. It checks the two address references and proves control with new signatures. An occupied slot, altered backup, wrong secret or different valid wallet must not replace anything. This format is separate from the native pilot.
+- The local token tests generate and validate an EIP-681 request against a known receiver, network, token and amount. Before signing they recheck the sender, network, fee cap and balance. A receipt must match the original transfer event and both balance changes. An ambiguous submission blocks automatic replay. The in-memory hold cannot survive app termination.
+- The Bitcoin check validates a BIP-21 request and signs with an offline fixture. To run the additional full-node check, set `CLAVIS_REGTEST_BITCOIND` to the absolute path of a verified Bitcoin Core executable named `bitcoind`. The PR workflow downloads the Linux 31.1 archive, verifies a pinned [release digest](https://github.com/bitcoin-core/guix.sigs/blob/main/31.1/fanquake/all.SHA256SUMS) and extracts only that binary. The test starts a fresh private regtest node without peers or a Core wallet. It funds a disposable WDK account, checks the mempool and verifies one and six confirmations, balances and the fee. A run without this executable explicitly skips the node test.
+- From this directory, run `node --experimental-strip-types --test ../scripts/rehearsal.spec.mjs` with Node 24 to replay the mobile exercise amounts on the local WDK fixtures. This test alone cannot activate mobile payments.
 
 ## First mobile pilot
 

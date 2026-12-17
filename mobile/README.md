@@ -13,7 +13,9 @@ npm ci --ignore-scripts
 npm run preview
 ```
 
-Open `dist/review/index.html` or serve that directory locally. Add `?lang=en` for English. The language switch works on every screen. The preview has no authentication client, wallet runtime or external requests. The build checks its dependency list. Login fields are read-only and the transfer screens show what to check before sharing an address or confirming a payment.
+Open `dist/review/index.html` or serve that directory locally. Add `?lang=en` for English. The language switch works on every screen. The preview has no authentication client, wallet runtime or external requests. The build checks its dependency list. Login fields are read-only. In **Explore the wallet**, match the sample reference after switching phones, receive 25 practice dollars from Alex, then choose **Send a gift**. Select Maya, tap **Half** and review the fee before confirming. Switching languages leaves your exercise in place. Exit or reload to clear the in-memory activity.
+
+The four digits illustrate checking an identity. They cannot restore a wallet or authorise payments. The QR encodes inert sample text. All balances, fees and receipts on these screens are simulated. The rehearsal uses integer units. The example token fee comes from a test ETH allocation and the example bitcoin fee comes from the bitcoin balance. The [test runner](../scripts/rehearsal.spec.mjs) replays selected amounts with the isolated WDK fixtures. No app requests reach that runner.
 
 ## Check the native code
 
@@ -40,7 +42,7 @@ The pilot accepts `clavis-pilot://practice/pt-BR` or `clavis-pilot://practice/en
 - **Account** — Clerk handles email codes and platform passkeys. The app uses the Expo token cache and waits for an active session without pending tasks. A failed sign-out keeps the wallet hidden. An email reset cannot recreate keys.
 - **Wallet** — [WDK React Native Core](https://docs.wdk.tether.io/tools/react-native-core/) manages local creation, storage, unlock and lock. The app requests device verification before creation and unlock. A hash of the case-sensitive account ID names the local wallet. This is a lookup key only. Key material comes from WDK. For a different issuer, use a fresh development installation and separate test data.
 - **Lifecycle** — Backgrounding, signing out or changing accounts closes access. Outstanding prompts cannot open a different session. App-level gating does not prove hardware-backed key isolation. Inspect device storage, native logs, screen capture, task switching and backup behaviour before a wider pilot.
-- **Network** — The worklet permits only Bitcoin address derivation on regtest with no usable provider. The app displays no address or QR code. There is no payment submission, seed input, analytics or CRM integration. Review WDK beta dependencies before every release.
+- **Network** — The worklet permits only Bitcoin address derivation on regtest with no usable provider. The device account displays no address or payable QR code. There is no payment submission, seed input, analytics or CRM integration. Review WDK beta dependencies before every release.
 
 ## Device checklist
 

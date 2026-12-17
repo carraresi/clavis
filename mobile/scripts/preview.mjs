@@ -16,12 +16,13 @@ const { outputFiles, metafile } = await build({
   metafile: true,
   alias: { 'react-native': 'react-native-web' },
   resolveExtensions: ['.web.tsx', '.web.ts', '.web.jsx', '.web.js', '.tsx', '.ts', '.jsx', '.js', '.json'],
-  define: { 'process.env.NODE_ENV': '"production"', __DEV__: 'false' }
+  // React Native Web cancels active springs via global.cancelAnimationFrame.
+  define: { global: 'globalThis', 'process.env.NODE_ENV': '"production"', __DEV__: 'false' }
 })
 
 // Review is a standalone UI. Reject even tree-shaken native or account imports.
 const allowed = new Set([
-  'react', 'react-dom', 'react-native-svg', 'react-native-web', 'react-native-safe-area-context',
+  'qrcode-generator', 'react', 'react-dom', 'react-native-svg', 'react-native-web', 'react-native-safe-area-context',
   '@babel/runtime', '@react-native/assets-registry', '@react-native/normalize-colors',
   'css-in-js-utils', 'fbjs', 'hyphenate-style-name', 'inline-style-prefixer', 'memoize-one', 'nullthrows',
   'postcss-value-parser', 'scheduler', 'styleq'
