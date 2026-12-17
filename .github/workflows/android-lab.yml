@@ -10,68 +10,13 @@ on:
 
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: android-device-checks-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  apk:
-    if: github.event_name != 'pull_request' || (github.head_ref == 'feature/android-pilot' && github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 35
-    defaults:
-      run:
-        working-directory: mobile
-    env:
-      EXPO_NO_TELEMETRY: '1'
-      EXPO_PUBLIC_CLAVIS_DEVICE_PILOT: '1'
-      EXPO_NO_DOTENV: '1'
-    steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: |
-            ~/.gradle/wrapper/dists
-            ~/.gradle/caches/modules-2
-          key: android-lab-56-${{ hashFiles('mobile/package-lock.json') }}
-      - name: Prepare an isolated Android project
-        run: |
-          set -euo pipefail
-          npm ci --ignore-scripts --no-audit --no-fund
-          npm run wdk:bundle
-          npm run check
-          npm pack expo-template-bare-minimum@56.0.38 --ignore-scripts --pack-destination "$RUNNER_TEMP" --silent
-          template="$RUNNER_TEMP/expo-template-bare-minimum-56.0.38.tgz"
-          echo "51716d0835cb0b3f9787fc72cb68758fa98bf3e09e0bdc05386eb89b74870cb0  $template" | sha256sum --check -
-          NODE_ENV=production ./node_modules/.bin/expo prebuild --platform android --no-install --template "$template"
-          node scripts/prepare-android.mjs
-      - name: Build standalone release without production credentials
-        working-directory: mobile/android
-        env:
-          NODE_ENV: production
-        run: |
-          set -euo pipefail
-          export JAVA_HOME="$JAVA_HOME_17_X64"
-          ./gradlew :app:assembleRelease --no-daemon --max-workers=3 \
-            -PreactNativeArchitectures=arm64-v8a,x86_64 \
-            -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
-            -x lintVitalRelease --console plain
-      - name: Sign only the offline test APK and check its permissions
-        run: bash scripts/sign-lab.sh
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
-        with:
-          name: Clavis-Lab-Android
-          path: mobile/dist/lab/
-          compression-level: 0
-          if-no-files-found: error
-          retention-days: 14
   emulator:
-    needs: apk
+    if: github.event_name == 'pull_request' && github.head_ref == 'feature/android-pilot' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -81,7 +26,57 @@ jobs:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: Clavis-Lab-Android
+          run-id: 50031683668
+          github-token: ${{ github.token }}
           path: mobile/dist/lab/
+      - name: Check native bindings and classify pre-wallet startup on the pinned offline build
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          echo '8a0bb6255ff93317f674a35e8452a3cabf7af990538ee3266f8ff23d84878d08  dist/lab/Clavis-Lab.apk' | sha256sum -c -
+          unzip -Z1 dist/lab/Clavis-Lab.apk | grep -E 'lib/x86_64/libbare-(thread|module|kit|type)'
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('scripts/emulator-check.py')
+          src = p.read_text()
+          diag = r"""
+              if labels[0] == 'Create test wallet' and process.returncode:
+                  # No test wallet or backup exists. Only allow package identifiers and native linker markers.
+                  crash = adb('logcat','-b','crash','-b','main','-d').decode(errors='replace')
+                  for row in crash.splitlines():
+                      if not re.search(r'uncaught|cannot find addon|dlopen failed|abort message|cannot locate symbol|bare-thread|bare-worklet|missing symbol|No implementation found', row, re.I): continue
+                      names = re.findall(r'(?:lib[\w.-]+\.so|(?:bare[-_]|uv_|js_|ERR_)[\w.-]+|[\w-]+\.bare|[\w-]+\.node|\w+Error|\w+Exception|SIG[A-Z]+|cannot find addon|dlopen failed|cannot locate symbol|not found|linked:|not accessible|undefined symbol|not registered|not permitted|not supported)',row,re.I)
+                      if names: print('Native startup:', names[:12])
+          """
+          p.write_text(src.replace("    raise RuntimeError('Missing public screen", diag+"    raise RuntimeError('Missing public screen").replace("monotonic() + 65", "monotonic() + 32"))
+          PY
       - name: Verify the APK and exercise a fresh Android screen lock
         working-directory: mobile
         run: bash scripts/emulator-lab.sh
+  bundle:
+    if: github.event_name == 'pull_request' && github.head_ref == 'feature/android-pilot' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run wdk:bundle
+          cat node_modules/bare-thread/{package.json,binding.js}
+          grep -rnE 'bare-pack|bare-link|linked:|bare-node-runtime|bareKit|bare-kit' node_modules/@tetherto/wdk-worklet-bundler --include='*.js' | cut -c1-200 | head -70
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          s=Path('wdk/generated/worklet.bundle.js').read_text()
+          print(s[:300])
+          for m in list(re.finditer(r'bare-thread', s))[:25]: print(s[m.start()-85:m.end()+140])
+          PY
