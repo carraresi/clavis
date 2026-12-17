@@ -59,6 +59,24 @@ def wait_label(*labels):
     process = subprocess.run(['adb', 'shell', 'pidof', 'com.rodrigocarraresi.clavis.pilot.offline'],
                              capture_output=True, timeout=10, check=False)
     print('Offline lab process still running:', process.returncode == 0, flush=True)
+    if process.returncode != 0 and labels[0] == 'Create test wallet':
+        # The fresh emulator has not created a wallet or shown a backup.
+        # Classify startup failures in memory. Never print raw logs or user values.
+        crash = adb('logcat', '-b', 'crash', '-d', '-t', '240').decode(errors='replace')
+        markers = ['JavascriptException', 'SecurityException', 'UnsatisfiedLinkError',
+                   'OutOfMemoryError', 'NullPointerException', 'ClassNotFoundException',
+                   'IllegalStateException', 'IllegalArgumentException', 'RuntimeException',
+                   'SIGABRT', 'SIGSEGV', 'SIGILL', 'SIGTRAP', 'libbare', 'libhermes',
+                   'ACCESS_NETWORK_STATE', 'INTERNET', 'READ_MEDIA_IMAGES', 'permission',
+                   'Worklet', 'KeyStore', 'Keychain', 'SecureStore', 'MMKV', 'screen capture',
+                   'NetworkCallback', 'ConnectivityManager', 'libreactnative', 'libc++',
+                   'ReferenceError', 'TypeError', 'Invariant Violation', 'not a function',
+                   'Cannot read', 'undefined', 'Text strings', 'Maximum update depth',
+                   'Invalid hook', 'crypto', 'BigInt', 'URL', 'Buffer', 'WebSocket', 'SharedArrayBuffer']
+        print('Startup categories:', [label for label in markers if label.lower() in crash.lower()])
+        # Report only fixed code locations in the minified JS bundle.
+        for line, column in re.findall(r'(?:index.android.bundle|address at [^: ]+\.bundle):(\d{1,6}):(\d{1,9})', crash)[:5]:
+            print('Bundle position', int(line), int(column))
     raise RuntimeError('Missing public screen ' + labels[0])
 
 
