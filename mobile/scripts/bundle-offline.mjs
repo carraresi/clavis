@@ -30,7 +30,16 @@ try {
 } finally {
   writeFileSync(file, original)
 }
-const bundle = readFileSync('wdk/generated/worklet.bundle.js', 'utf8')
-if (!bundle.includes('workerSource ??=') || bundle.includes('const workerSource = Thread.prepare(')) {
+// WDK compacts the source and renames variables. Check the actual order in
+// the packaged module without depending on whitespace or local names.
+const Bundle = require('bare-bundle')
+const wrapper = readFileSync('wdk/generated/worklet.bundle.js', 'utf8')
+const bundle = Bundle.from(JSON.parse(wrapper.replace(/^module\.exports\s*=\s*/, '').replace(/;?\s*$/, '')))
+const worker = bundle.read('/node_modules/bare-worker/index.js').toString()
+const constructor = worker.indexOf('constructor(')
+const prepare = worker.indexOf('.prepare(')
+const mount = worker.indexOf('.mountFor(')
+console.log('Nested worker offsets', { constructor, prepare, mount })
+if (constructor < 0 || prepare <= constructor || mount <= constructor) {
   throw new Error('Unexpected nested worker initialization in the generated bundle')
 }
