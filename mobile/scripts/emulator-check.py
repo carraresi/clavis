@@ -82,7 +82,7 @@ def tap(*labels):
 
 
 def focus():
-    windows = adb('shell', 'dumpsys', 'window', 'windows').decode(errors='replace')
+    windows = adb('shell', 'dumpsys', 'window').decode(errors='replace')
     current = next((r for r in windows.splitlines() if 'mCurrentFocus=' in r), '')
     if any(name in current for name in ('BiometricPrompt', 'BiometricDialog', 'AuthContainer', 'ConfirmLock', 'BiometricAuthentication')):
         return 'credential'
@@ -90,7 +90,7 @@ def focus():
         return 'lab'
     if 'com.android.systemui' in current:
         return 'system'
-    return 'other'
+    return 'other' if current else 'unknown'
 
 
 def confirm(pin):
@@ -104,14 +104,21 @@ def confirm(pin):
         if (state, keyboard) not in seen:
             print('Challenge focus:', state, 'keyboard:', keyboard, flush=True)
             seen.add((state, keyboard))
-        if state == 'credential' or (state == 'system' and keyboard):
+        system_ime = any(name in ime for name in (b'packageName=com.android.systemui', b'packageName=com.android.settings'))
+        if keyboard and (state == 'credential' or system_ime):
+            print('Credential keyboard ready', flush=True)
             time.sleep(2)
             if focus() != state:
                 continue
             # No PIN data on the command line or in the workflow output.
             subprocess.run(['adb', 'shell'], input=('input text ' + pin + '\\ninput keyevent KEYCODE_ENTER\\n').encode(),
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=20)
-            time.sleep(4)
+            time.sleep(3)
+            for _ in range(12):
+                if focus() == 'lab':
+                    print('Returned from device confirmation.', flush=True)
+                    return
+                time.sleep(1)
             print('After device confirmation:', focus(), flush=True)
             return
         time.sleep(1)
