@@ -47,7 +47,7 @@
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-native": "0.85.3",
-    "react-native-bare-kit": "0.14.5",
+    "react-native-bare-kit": "0.15.6",
     "react-native-keychain": "10.0.0",
     "react-native-nitro-modules": "0.37.2",
     "react-native-safe-area-context": "5.7.0",
@@ -71,6 +71,9 @@
     "minimatch@10": "11.0.13",
     "@expo/cli": {
       "zod": "4.6.7"
-    }
+    },
+    "bare-module": "7.4.0",
+    "bare-type": "1.4.0",
+    "bare-dns": "2.2.1"
   }
 }

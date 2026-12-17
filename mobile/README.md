@@ -4,6 +4,10 @@
 
 The app presents digital dollars first, then bitcoin and tokenised gold. All amounts on these screens are examples. Only the Bitcoin regtest module is configured in the native pilot. The [local payment tests](../payments/README.md) cover the other assets separately. There is no investment flow.
 
+## Android runtime compatibility
+
+The Android lab uses react-native-bare-kit 0.15.6 (Bare 1.33.4). The npm overrides keep native worklet dependencies within that runtime’s API. Before signing, the build compares each linked Android addon's imports against the runtime shipped for both supported architectures. After installing, the emulator checks that reopening the app after process termination requires authentication again. Repeat both checks when updating the runtime or WDK.
+
 ## Try Clavis Lab on Android
 
 The offline lab has its own application ID, `com.rodrigocarraresi.clavis.pilot.offline`. It has no website session or internet permission. The account pilot below uses a separate ID and storage. Neither app imports money, history or credentials from the simulator.

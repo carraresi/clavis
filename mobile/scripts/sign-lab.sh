@@ -5,6 +5,7 @@ test -z "${EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY:-}"
 tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
 unsigned=android/app/build/outputs/apk/release/app-release-unsigned.apk
 test -s "$unsigned"
+python3 scripts/check-android-runtime.py "$unsigned" wdk/generated/worklet.bundle.js
 apk=Clavis-Lab.apk
 out=dist/lab
 mkdir -p "$out"
