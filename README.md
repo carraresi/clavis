@@ -3,7 +3,8 @@
   <h1>Clavis</h1>
   <p><strong>Practice self-custody with fictional funds.</strong></p>
   <p>
-    <a href="#five-things-to-try">Walkthrough</a> ·
+    <a href="#run-locally">Quick start</a> ·
+    <a href="#five-things-to-try">Exercises</a> ·
     <a href="docs/pt-BR.md">Português do Brasil</a> ·
     <a href="docs/field-test.md">Field test</a> ·
     <a href="docs/roadmap.md">Roadmap</a> ·
@@ -11,9 +12,11 @@
   </p>
 </div>
 
-Open a gift in bitcoin, send digital dollars to Ana or see how much of your balance you can still spend after investing. Clavis is an open-source practice wallet in **international English** and **Brazilian Portuguese (pt-BR)**.
+You lose your phone. You restore a wallet. **How do you know it’s the right one?**
 
-**All balances, prices and returns are fictional.** Clavis never creates keys, accepts deposits, verifies a real backup or connects to a blockchain. You can try it without an account.
+Clavis lets you practice that decision in English or Brazilian Portuguese. Open a bitcoin gift, send digital dollars and use the transaction history to check what happened. You can try all five exercises without an account.
+
+> **Use fictional funds only.** The simulator creates no keys, accepts no deposits and never connects to a blockchain. Completing an exercise cannot verify a real backup. Never enter your recovery words.
 
 ## Run locally
 
@@ -53,11 +56,11 @@ A website embedding Clavis can use the five completion flags to resume practice 
 
 ## Project status
 
-**Available on main** · The simulator runs locally and offline with fictional funds.
+The simulator on `main` runs locally or from a single offline file.
 
-**In development** · The [WDK payment tests](https://github.com/carraresi/clavis/pull/6) and [Android recovery pilot](https://github.com/carraresi/clavis/pull/10) use disposable test wallets. They are separate from the simulator. Never use real funds or an existing wallet backup.
+The [WDK payment tests](https://github.com/carraresi/clavis/pull/6) and [Android recovery pilot](https://github.com/carraresi/clavis/pull/10) use disposable test wallets. They are separate from the simulator. Never use real funds or an existing wallet backup.
 
-The pilot uses [Tether’s Wallet Development Kit](https://docs.wdk.tether.io/) to explore a practical question. Can you recover the same accounts and make a payment if the original app is unavailable?
+With [Tether’s Wallet Development Kit](https://docs.wdk.tether.io/), we’re testing whether someone can recover the same accounts and make a payment when the original app is unavailable.
 
 ## Find your way around
 
