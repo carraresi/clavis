@@ -2,9 +2,11 @@
 
 # Clavis em português
 
-O que acontece se você perder o celular e o aplicativo da carteira sair do ar? Na Clavis, você pode praticar a recuperação de uma carteira, enviar dólares digitais e montar um plano de backup.
+Você perdeu o celular e recuperou uma carteira. **Como saber se é a carteira certa?**
 
-**Todo o dinheiro é fictício.** O simulador funciona sem cadastro, não cria chaves e não aceita depósitos. Use apenas os exemplos do aplicativo. Nunca digite suas palavras de recuperação. Concluir o exercício não confirma que o seu backup real funciona.
+Na Clavis, você pode treinar essa decisão. Abra um presente em bitcoin, envie dólares digitais e confira no extrato o que aconteceu. Os cinco exercícios estão disponíveis em português e inglês, sem cadastro.
+
+> **Use apenas os valores fictícios do simulador.** A Clavis não cria chaves, não aceita depósitos e não se conecta a uma blockchain. O exercício não valida seu backup real. Nunca digite suas palavras de recuperação.
 
 ## Como começar
 
