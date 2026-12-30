@@ -5,7 +5,7 @@ import { mnemonicToSeedSync, validateMnemonic } from '@scure/bip39'
 import { wordlist } from '@scure/bip39/wordlists/english.js'
 import { p2wpkh, TEST_NETWORK } from '@scure/btc-signer'
 import { computeAddress } from 'ethers'
-import { recover } from './backup.js'
+import { createDecipheriv } from 'node:crypto'
 
 export async function independent(phrase) {
   if (!validateMnemonic(phrase, wordlist)) throw Error('Invalid mnemonic')
@@ -23,12 +23,45 @@ export async function independent(phrase) {
   }
 }
 
+// Interoperability check against the documented format, independent of backup.js.
+export async function verifyFiles(wallet, keyFile) {
+  if (wallet.length > 2048 || keyFile.length > 2048) throw Error('Invalid size')
+  const { version, iv, encrypted } = JSON.parse(wallet)
+  const companion = JSON.parse(keyFile)
+  if (
+    version !== 'clavis-web-test-v1' ||
+    companion.version !== version ||
+    !Array.isArray(companion.addresses) ||
+    companion.addresses.length !== 2
+  )
+    throw Error('Invalid format')
+  const nonce = Buffer.from(iv, 'base64')
+  const data = Buffer.from(encrypted, 'base64')
+  if (nonce.length !== 12 || data.length <= 16) throw Error('Invalid payload')
+  const key = Buffer.from(companion.key, 'base64')
+  let plain
+  try {
+    const decipher = createDecipheriv('aes-256-gcm', key, nonce)
+    decipher.setAAD(
+      Buffer.from(JSON.stringify([version, ...companion.addresses])),
+    )
+    decipher.setAuthTag(data.subarray(-16))
+    plain = decipher.update(data.subarray(0, -16))
+    decipher.final()
+    const addresses = await independent(plain.toString('utf8'))
+    if (!addresses.every((a, i) => a === companion.addresses[i]))
+      throw Error('Different wallet')
+  } finally {
+    key.fill(0)
+    plain?.fill(0)
+  }
+}
+
 if (import.meta.main) {
   try {
-    await recover(
+    await verifyFiles(
       await readFile(process.argv[2], 'utf8'),
       await readFile(process.argv[3], 'utf8'),
-      independent,
     )
     console.log('Both addresses match.')
   } catch {

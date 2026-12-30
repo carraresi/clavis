@@ -1,3 +1,5 @@
+import { gate } from './gate.js'
+import { readVault, enroll, unseal } from './vault.js'
 import { icon } from '../web/icons.js'
 import QR from 'qrcode'
 import { fresh, derive, quoteBitcoin } from './core.js'
@@ -5,6 +7,45 @@ import { seal, recover } from './backup.js'
 
 const main = document.querySelector('main')
 const modal = document.querySelector('dialog')
+let vault,
+  available = false,
+  busy = false,
+  timer,
+  deadline = 0
+function resetTimer() {
+  if (!state?.protected) return
+  clearTimeout(timer)
+  deadline = Date.now() + 300000
+  timer = setTimeout(lock, 300000)
+}
+function lock() {
+  clearTimeout(timer)
+  deadline = 0
+  modal.close()
+  modal.replaceChildren()
+  state = files = peer = pending = null
+  verified = false
+  events.length = 0
+  page = 'wallet'
+  asset = 0
+  hidden = larger = false
+  render()
+}
+for (const type of ['pointerdown', 'keydown', 'wheel'])
+  document.addEventListener(
+    type,
+    () => {
+      if (deadline && Date.now() >= deadline) lock()
+      else resetTimer()
+    },
+    { passive: true },
+  )
+document.addEventListener('visibilitychange', () => {
+  if (deadline && Date.now() >= deadline) lock()
+})
+window.addEventListener('pagehide', () => {
+  if (state) lock()
+})
 let pt = false,
   hidden = false,
   asset = 0,
@@ -59,6 +100,10 @@ function landscape() {
 }
 function render() {
   document.documentElement.lang = pt ? 'pt-BR' : 'en'
+  if (!state) {
+    main.innerHTML = gate({ t, btn, icon, pt, vault, available, landscape })
+    return
+  }
   const wallet = t('Wallet', 'Carteira'),
     history = t('Activity', 'Atividade'),
     recovery = t('Recovery', 'Recuperação')
@@ -72,6 +117,7 @@ function render() {
     <aside><small class="status">${t('Test mode', 'Modo de teste')}</small>${btn('lang', pt ? 'EN' : 'PT-BR', 'lang')}</aside>
     </div></header>
     <article>
+    <div class="session"><small>${icon(state.protected ? 'key' : 'clock', 17)}${state.protected ? t('Passkey · Locks after 5 min idle', 'Chave de acesso · Bloqueio após 5 min') : t('Temporary · Lost on reload', 'Temporária · Some ao recarregar')}</small>${btn(state.protected ? 'lock' : 'end', state.protected ? t('Lock', 'Bloquear') : t('End session', 'Sair'), 'active')}</div>
     <section class="heading"><h1>${page === 'history' ? history : page === 'backup' ? recovery : t('My wallet', 'Minha carteira')}</h1>
     <small>${icon('shield', 17)}${t('Local only · No real funds', 'Só neste navegador · Sem dinheiro real')}</small></section>
     ${
@@ -94,9 +140,10 @@ function render() {
     ${
       page !== 'history'
         ? `<section class="panel recovery"><h2>${icon(verified ? 'check' : 'key', 24)}${t('Wallet recovery', 'Recuperação da carteira')}</h2>
-      <p>${verified ? t('Both addresses match the backup. Keep the two files separate.', 'Os dois endereços conferem. Guarde os arquivos em locais separados.') : t('This wallet disappears when you reload. Save both files to recover it later.', 'Ao recarregar a página, a carteira desaparece. Salve os dois arquivos para recuperá-la.')}</p>
+      <p>${verified ? t('Both addresses match the backup. Keep the two files separate.', 'Os dois endereços conferem. Guarde os arquivos em locais separados.') : state.protected ? t('Save both files now. A passkey alone cannot restore your wallet if browser data is lost.', 'Salve os dois arquivos. Se perder os dados do navegador, só a chave de acesso não recupera a carteira.') : t('This wallet disappears when you reload. Save both files to recover it later.', 'Ao recarregar a página, a carteira desaparece. Salve os dois arquivos para recuperá-la.')}</p>
       ${btn('save', t('Back up wallet', 'Fazer backup') + icon('go', 17), 'dark')}
-      ${btn('restore', t('Restore or check backup', 'Restaurar ou verificar backup'), 'link')}
+      ${btn('restore', state.protected ? t('Check backup', 'Verificar backup') : t('Restore or check backup', 'Restaurar ou verificar backup'), 'link')}
+      ${!state.protected && !vault && available ? btn('protect', icon('key') + t('Save with passkey', 'Salvar com chave de acesso'), 'outline') : ''}
     </section>`
         : ''
     }
@@ -152,16 +199,16 @@ async function review() {
     ? 0n
     : await quoteBitcoin(state.addresses[0], peer[0], value)
   const amount = asset ? (larger ? '50 USDT' : '25 USDT') : format(value)
-  const fee = asset ? '0.00008 ETH' : format(quoted)
+  const fee = asset ? (pt ? '0,00008 ETH' : '0.00008 ETH') : format(quoted)
   show(
     t('Payment review', 'Revisão do pagamento'),
     tabs() +
       `
     <p>${asset ? t('Example USDT transfer. The gas fee is illustrative.', 'Exemplo de envio de USDT com taxa de rede ilustrativa.') : t('WDK fee estimate at 2 sat/vB using one fictional input.', 'Estimativa do WDK a 2 sat/vB com uma entrada fictícia.')}</p>
     <div class="tabs">${[0, 1].map((i) => btn('size' + i, asset ? (i ? '50' : '25') + ' USDT' : format(i ? 50000n : 25000n), Number(larger) === i ? 'active' : '')).join('')}</div><strong>${networks[asset]}</strong><p>${t('Recipient', 'Destinatário')}<code>${peer[asset]}</code></p>
-    <div class="line">${t('Amount', 'Valor')}<strong>${amount}</strong></div>
+    <div class="line">${t('Recipient gets', 'Destinatário recebe')}<strong>${amount}</strong></div>
     <div class="line">${t('You pay the fee', 'Taxa por sua conta')}<strong>${fee}</strong></div>
-    <div class="line">${t('Total debit', 'Débito total')}<strong>${asset ? amount + ' + ' + fee : format(value + quoted)}</strong></div>
+    <div class="line">${t('You spend', 'Você gasta')}<strong>${asset ? amount + ' + ' + fee : format(value + quoted)}</strong></div>
     <p>${t('No test funds. Signing and sending are disabled.', 'Sem saldo de teste. Assinatura e envio desativados.')}</p>${btn('close', t('Done', 'Concluir'), 'dark')}`,
   )
 }
@@ -186,19 +233,66 @@ function restore() {
 }
 modal.onclose = () => {
   pending = null
+  files = null
   modal.replaceChildren()
 }
 document.addEventListener('click', async (e) => {
   const button = e.target.closest('button')
-  if (!button || button.disabled) return
+  if (!button || button.disabled || busy) return
   const action = button.dataset.do
   try {
+    if (deadline && Date.now() >= deadline) return lock()
+    if (action === 'lock') return lock()
+    if (action === 'end')
+      return show(
+        t('End temporary session?', 'Sair da sessão temporária?'),
+        '<p>' +
+          t(
+            'You will lose this wallet unless you saved both backup files.',
+            'Você perderá esta carteira se não salvou os dois arquivos de backup.',
+          ) +
+          '</p>' +
+          btn('lock', t('End session', 'Encerrar sessão'), 'dark'),
+      )
+    if (['create', 'temporary', 'unlock', 'protect'].includes(action)) {
+      busy = true
+      button.disabled = true
+      const previous = state
+      if (action === 'unlock') {
+        const addresses = await derive(await unseal(vault))
+        state = { addresses, protected: true }
+        record('Wallet unlocked', 'Carteira desbloqueada')
+      } else {
+        const phrase = action === 'protect' ? state.phrase : fresh()
+        if (action === 'temporary') {
+          state = { phrase, addresses: await derive(phrase) }
+          record('Test wallet created', 'Carteira de teste criada')
+        } else {
+          if (vault || !available) throw Error()
+          vault = await enroll(phrase)
+          state = { addresses: await derive(phrase), protected: true }
+          record(
+            'Wallet protected with passkey',
+            'Carteira protegida com chave de acesso',
+          )
+        }
+      }
+      if (!previous) verified = false
+      resetTimer()
+      return render()
+    }
     if (['wallet', 'history', 'backup'].includes(action)) page = action
     else if (action === 'lang') pt = !pt
     else if (action === 'hide') hidden = !hidden
     else if (action === 'close') return modal.close()
     else if (action === 'save') {
-      files ??= await seal(state.phrase, state.addresses)
+      busy = true
+      const current = state
+      const phrase = current.protected ? await unseal(vault) : current.phrase
+      if (current !== state) return
+      const pair = await seal(phrase, current.addresses)
+      if (current !== state) return
+      files = pair
       return save()
     } else if (action.startsWith('file')) {
       const i = Number(action.at(-1))
@@ -220,7 +314,18 @@ document.addEventListener('click', async (e) => {
       const pair = await Promise.all(inputs.map((file) => file.text()))
       const result = await recover(...pair, derive)
       if (!button.isConnected || !modal.open) return
-      const same = result.addresses.every((a, i) => a === state.addresses[i])
+      const same = result.addresses.every((a, i) => a === state?.addresses[i])
+      if (!same && state?.protected)
+        return show(
+          t('Different wallet', 'Outra carteira'),
+          '<p>' +
+            t(
+              'These addresses differ. Lock this wallet first to open the backup separately.',
+              'Os endereços diferem. Bloqueie esta carteira para abrir o backup separadamente.',
+            ) +
+            '</p>' +
+            btn('close', t('Close', 'Fechar'), 'dark'),
+        )
       if (same) {
         verified = true
         record('Backup verified', 'Backup verificado')
@@ -229,13 +334,27 @@ document.addEventListener('click', async (e) => {
       return show(
         same
           ? t('Both addresses match', 'Os dois endereços conferem')
-          : t('Different wallet', 'Outra carteira'),
+          : state
+            ? t('Different wallet', 'Outra carteira')
+            : t('Check both addresses', 'Confira os dois endereços'),
         addresses(result) +
           (same
             ? btn('close', t('Done', 'Concluir'), 'dark')
-            : `<p>${t('Compare both addresses with your own records. Restoring discards the current session and any unsaved wallet.', 'Confira os dois endereços com seus registros. A restauração descarta a sessão e a carteira atual se ela não foi salva.')}</p>${btn('replace', t('Replace current wallet', 'Substituir carteira atual'), 'dark')}`),
+            : !state
+              ? '<p>' +
+                t(
+                  'Compare both addresses with your records. This opens a temporary session and leaves any saved wallet unchanged.',
+                  'Confira os dois endereços. A sessão temporária preserva qualquer carteira salva.',
+                ) +
+                '</p>' +
+                btn(
+                  'replace',
+                  t('Open restored wallet', 'Abrir carteira restaurada'),
+                  'dark',
+                )
+              : `<p>${t('Compare both addresses with your own records. Restoring discards the current session and any unsaved wallet.', 'Confira os dois endereços com seus registros. A restauração descarta a sessão e a carteira atual se ela não foi salva.')}</p>${btn('replace', t('Replace current wallet', 'Substituir carteira atual'), 'dark')}`),
       )
-    } else if (action === 'replace' && pending) {
+    } else if (action === 'replace' && pending && !state?.protected) {
       state = pending
       files = null
       verified = true
@@ -261,8 +380,42 @@ document.addEventListener('click', async (e) => {
       return await review()
     }
     render()
-  } catch {
+  } catch (error) {
+    if (!button.isConnected) return
     button.disabled = false
+    if (['unlock', 'protect', 'create', 'save'].includes(action)) {
+      if (
+        action !== 'unlock' &&
+        action !== 'save' &&
+        error?.message === 'PRF unavailable'
+      ) {
+        show(
+          t(
+            'Passkey cannot protect this wallet',
+            'Chave de acesso incompatível',
+          ),
+          '<p>' +
+            t(
+              'This passkey does not provide PRF encryption. No wallet was saved. Your passkey manager may still list a test credential. Try another provider or a temporary wallet.',
+              'Esta chave não oferece o recurso PRF. Nenhuma carteira foi salva nesta tentativa. O gerenciador pode ter registrado uma chave de teste. Use outro provedor ou uma carteira temporária.',
+            ) +
+            '</p>' +
+            btn('close', t('Close', 'Fechar'), 'dark'),
+        )
+        return
+      }
+      show(
+        t('Wallet access incomplete', 'Acesso não concluído'),
+        '<p>' +
+          t(
+            'The request was cancelled or passkey verification, PRF or browser storage failed. Reload to check for a saved wallet. You can also restore from both backup files.',
+            'A solicitação foi cancelada ou houve falha na verificação, no PRF ou no armazenamento. Recarregue para conferir a carteira salva ou use os dois arquivos de backup.',
+          ) +
+          '</p>' +
+          btn('close', t('Close', 'Fechar'), 'dark'),
+      )
+      return
+    }
     if (!modal.open)
       show(t('Unable to continue', 'Não foi possível continuar'), '')
     modal.querySelector('[role=alert]').textContent =
@@ -275,14 +428,23 @@ document.addEventListener('click', async (e) => {
             'Action unavailable in this browser.',
             'Ação indisponível neste navegador.',
           )
+  } finally {
+    busy = false
   }
 })
 
 async function start() {
   if (!crypto.subtle) throw Error()
-  const phrase = fresh()
-  state = { phrase, addresses: await derive(phrase) }
-  record('Test wallet created', 'Carteira de teste criada')
+  try {
+    vault = await readVault()
+    available = Boolean(
+      window.PublicKeyCredential &&
+      navigator.credentials &&
+      !/^[0-9.]+$/.test(location.hostname),
+    )
+  } catch {
+    available = false
+  }
   render()
 }
 start().catch(() => {

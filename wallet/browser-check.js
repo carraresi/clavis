@@ -13,17 +13,17 @@ async function open(width) {
   p.on('request', (req) => {
     if (
       ![
-        'http://127.0.0.1:3000/',
-        'http://127.0.0.1:3000/app.js',
-        'http://127.0.0.1:3000/style.css',
-        'http://127.0.0.1:3000/clavis.svg',
+        'http://localhost:3000/',
+        'http://localhost:3000/app.js',
+        'http://localhost:3000/style.css',
+        'http://localhost:3000/clavis.svg',
       ].includes(req.url()) &&
       !req.url().startsWith('blob:')
     )
       errors.push('network')
   })
-  await p.goto('http://127.0.0.1:3000/')
-  await p.waitForSelector('.hero')
+  await p.goto('http://localhost:3000/')
+  await p.waitForSelector('[data-do=temporary]')
   return p
 }
 const click = (p, key) =>
@@ -37,8 +37,31 @@ async function load(p, files) {
     await p.locator('input').nth(i).setInputFiles(files[i])
   await click(p, 'check')
 }
+async function virtual(page, prf = true) {
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('WebAuthn.enable')
+  const { authenticatorId } = await cdp.send(
+    'WebAuthn.addVirtualAuthenticator',
+    {
+      options: {
+        protocol: 'ctap2',
+        ctap2Version: 'ctap2_1',
+        transport: 'internal',
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+        automaticPresenceSimulation: true,
+        hasPrf: prf,
+      },
+    },
+  )
+  return () =>
+    cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId })
+}
 try {
   const a = await open(1280)
+  await virtual(a)
+  await click(a, 'create')
   await click(a, 'hide')
   assert.ok((await a.innerText('.amount')).includes('•'))
   await click(a, 'hide')
@@ -73,6 +96,7 @@ try {
   await load(a, files)
   await a.getByText('Both addresses match', { exact: true }).waitFor()
   const b = await open(320)
+  await click(b, 'temporary')
   await click(b, 'lang')
   assert.ok(
     await b.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -92,9 +116,98 @@ try {
   )
   await click(b, 'history')
   await b.getByText('Carteira restaurada').waitFor()
+  const c = await open(1100)
+  const remove = await virtual(c)
+  await click(c, 'create')
+  await c.waitForSelector('[data-do=lock]')
+  await click(c, 'backup')
+  const original = await c.locator('.panel code').allTextContents()
+  await load(c, files)
+  await c.getByText('Different wallet', { exact: true }).waitFor()
+  assert.equal(await c.locator('[data-do=replace]').count(), 0)
+  await click(c, 'close')
+  await click(c, 'lock')
+  await c.reload()
+  await click(c, 'unlock')
+  await click(c, 'backup')
+  assert.ok(
+    JSON.stringify(original) ===
+      JSON.stringify(await c.locator('.panel code').allTextContents()),
+  )
+  await click(c, 'save')
+  await c.waitForSelector('[data-do=file0]')
+  await click(c, 'close')
+  await c.clock.install()
+  await click(c, 'history')
+  await c.clock.fastForward(301000)
+  await c.waitForSelector('[data-do=unlock]')
+  await c.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const req = indexedDB.open('clavis-test')
+        req.onsuccess = () => {
+          const tx = req.result.transaction('vault', 'readwrite')
+          const store = tx.objectStore('vault')
+          const get = store.get('wallet')
+          get.onsuccess = () => {
+            const record = get.result
+            if (
+              Object.keys(record).sort().join() !== 'cipher,id,iv,salt,version'
+            )
+              return reject(Error('Unexpected fields'))
+            new Uint8Array(record.cipher)[0] ^= 1
+            store.put(record, 'wallet')
+          }
+          tx.oncomplete = () => resolve()
+          tx.onabort = () => reject(Error('Failed to modify disposable vault'))
+        }
+      }),
+  )
+  await c.reload()
+  await click(c, 'unlock')
+  await c.waitForSelector('dialog[open]')
+  assert.equal(await c.locator('.hero').count(), 0)
+  await click(c, 'close')
+  await remove()
+  const missing = await open(740)
+  const disconnect = await virtual(missing)
+  await click(missing, 'create')
+  await click(missing, 'lock')
+  await disconnect()
+  await click(missing, 'unlock')
+  await missing.waitForSelector('dialog[open]', { timeout: 70000 })
+  assert.equal(await missing.locator('.hero').count(), 0)
+  await c.evaluate(() => {
+    navigator.credentials.get = async () => {
+      throw new DOMException('Cancelled', 'NotAllowedError')
+    }
+  })
+  await click(c, 'unlock')
+  await c.waitForSelector('dialog[open]')
+  assert.equal(await c.locator('.hero').count(), 0)
+  const d = await open(390)
+  const removeUnsupported = await virtual(d, false)
+  await click(d, 'create')
+  await d.waitForSelector('dialog[open]')
+  await d.reload()
+  await d.waitForSelector('[data-do=create]')
+  await load(d, files)
+  await click(d, 'replace')
+  await d.waitForSelector('[data-do=protect]')
+  await removeUnsupported()
+  await virtual(d)
+  await click(d, 'protect')
+  await d.waitForSelector('[data-do=lock]')
+  await d.reload()
+  await click(d, 'unlock')
+  await click(d, 'backup')
+  assert.ok(
+    JSON.stringify(await d.locator('.panel code').allTextContents()) ===
+      JSON.stringify(await a.locator('dialog code').allTextContents()),
+  )
   assert.deepEqual(errors, [])
   console.log(
-    'Desktop, mobile, two fresh contexts, independent verification and cancellation passed.',
+    'Passkey, lock, tamper rejection, unsupported PRF, recovery, new passkey and payment reviews passed.',
   )
 } finally {
   await browser.close()

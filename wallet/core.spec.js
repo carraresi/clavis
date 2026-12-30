@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { derive, fresh } from './core.js'
 import { seal, recover } from './backup.js'
-import { independent } from './verify.js'
+import { independent, verifyFiles } from './verify.js'
 
 test('WDK and an independent restore agree on both addresses', async () => {
   const phrase = fresh()
@@ -39,4 +39,14 @@ test('read-only WDK fee with a fictional input and a fixed fee rate', async () =
   for (const value of [0n, -1n, 99999n, 1.2])
     await assert.rejects(quoteBitcoin(from, to, value))
   await assert.rejects(quoteBitcoin(from, from, 10000n))
+})
+
+test('standalone Node decoder accepts matching files and rejects mixed pairs and changed references', async () => {
+  const phrase = fresh()
+  const refs = await derive(phrase)
+  const [file, key] = await seal(phrase, refs)
+  await verifyFiles(file, key)
+  const [, other] = await seal(phrase, refs)
+  await assert.rejects(verifyFiles(file, other))
+  await assert.rejects(verifyFiles(file, key.replace(refs[1], 'invalid')))
 })
