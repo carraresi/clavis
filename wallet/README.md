@@ -1,4 +1,4 @@
-# Clavis Wallet · Testnet Preview 0.3
+# Clavis Wallet · Testnet Preview 0.3.1
 
 Send and receive test assets on Bitcoin Signet and Ethereum Sepolia. Clavis uses Tether WDK locally. **No mainnet, real funds, real keys or production use.** The Sepolia token is an Aave test asset. It has no monetary value or redemption rights.
 
@@ -9,7 +9,10 @@ Send and receive test assets on Bitcoin Signet and Ethereum Sepolia. Clavis uses
 3. The payer needs Signet coins or [Aave test USDT on Sepolia](https://sepolia.etherscan.io/token/0xaA8E23Fb1079EA71e0a56F48a2aA51851D8433D0) plus Sepolia ETH for gas. This app does not supply tokens. **Check balances** reads both networks on demand. An em dash means no current reading.
 4. Choose **Send** on the same network and paste the request. A bare address requires a separate amount. Bitcoin amounts use whole satoshis. The test token supports six decimals. Check the full address and network independently of the QR.
 5. Choose **Review payment**. Check the credit, fee and total. Close to cancel. Only **Sign and send** initiates signing and submission. A protected wallet asks for its passkey again. Temporary wallets use the explicit button alone.
-6. Use **Activity → Check status** and the explorer to inspect the outgoing transaction. If the result is uncertain, do not repeat it from another device. Refresh the receiving balance after inclusion. Incoming history and automatic notifications are not implemented.
+6. Use **Activity → Check status** and the explorer to inspect the outgoing transaction. If the result is uncertain, do not repeat it from another device. Choose **Copy transaction ID** and share only the public ID with the recipient.
+7. On the receiving side, open **Receive → Verify incoming payment** or **Activity → Verify incoming payment**. Select the network, paste the ID and compare the amount against the original request. Refresh balances separately. Recheck pending IDs after inclusion. Only manually checked receipts appear during the current session. Check that the ID has not already been used for a different order.
+
+[Two-wallet validation report and reproduction steps](PAYMENT-CHECK.md)
 
 **Privacy.** Public network queries disclose test addresses and IP information to mempool.space or PublicNode. Fee estimation may disclose recipient and amount. Signed test transactions are public. Outgoing metadata persists unencrypted in this browser, including for temporary wallets. See [security and limits](ARCHITECTURE.md).
 
@@ -55,6 +58,6 @@ The verifier derives the original regtest and Ethereum backup references without
 
 Selecione PT-BR e Criar com chave de acesso. Pode haver duas confirmações. Sem suporte ao PRF, escolha a carteira temporária. Abra Recuperação. Anote os dois endereços de teste em separado. Salve a carteira criptografada e guarde a chave em outro lugar. Em outro navegador, selecione Restaurar backup. Escolha primeiro a carteira e depois a chave. Compare os dois endereços com suas anotações antes de abrir a carteira restaurada. Em um perfil vazio, selecione Salvar com chave de acesso. A chave sozinha não recupera dados apagados. Nunca envie dinheiro ou compartilhe os arquivos.
 
-Em **Receber**, selecione a rede, informe o valor opcional e atualize o QR. Copie o pedido e cole em **Enviar** na outra carteira. Confira a rede, o endereço, o valor e a taxa. Para o token de teste da Aave, são necessários ETH da Sepolia para a taxa. Confira o resultado em **Atividade** e consulte o saldo do destinatário. Se houver dúvida, não reenvie.
+Em **Receber**, selecione a rede, informe o valor opcional e atualize o QR. Copie o pedido e cole em **Enviar** na outra carteira. Confira a rede, o endereço, o valor e a taxa. Para o token de teste da Aave, são necessários ETH da Sepolia para a taxa. Em **Atividade**, copie o ID da transação. Na carteira de destino, abra **Receber → Verificar recebimento**, escolha a rede e cole o ID. Compare o valor com o pedido e consulte o saldo. Se houver dúvida, não reenvie.
 
 [Engineering notes and priorities](ARCHITECTURE.md) · [Apache 2.0](../LICENSE)

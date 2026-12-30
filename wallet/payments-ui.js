@@ -1,6 +1,7 @@
 import QR from 'qrcode'
 import {
   balances,
+  incoming,
   prepare,
   parseRequest,
   token,
@@ -31,6 +32,7 @@ export function payments({
     qrValue,
     loading = false
   const totals = []
+  const received = new Map()
   const from = (i) => paymentAddress(wallet().addresses, i)
   const tabs = () =>
     '<div class="tabs">' +
@@ -56,6 +58,7 @@ export function payments({
       'As consultas compartilham seu endereço com ',
     ) + (i ? 'PublicNode.' : 'mempool.space.')
   function reset() {
+    received.clear()
     totals.length = 0
     asset = 0
     loading = false
@@ -88,7 +91,7 @@ export function payments({
             .join(''))
     )
   }
-  function receipt(row, hide = false) {
+  function receipt(row, hide = false, inbound = false) {
     const labels = {
       pending: t('Pending', 'Pendente'),
       confirmed: t('Confirmed', 'Confirmado'),
@@ -97,9 +100,39 @@ export function payments({
     }
     return `<div class="receipt"><strong>${labels[row.status]} · ${hide ? '••••' : display(row.i, BigInt(row.value))}</strong>
   <small>${networks[row.i]}</small>
-  ${hide ? '' : '<code>' + row.to + '</code>'}
+  ${hide ? '' : '<code>' + row.to + '</code>' + btn('txid', t('Copy transaction ID', 'Copiar ID da transação'), 'link')}
   <a rel="noopener noreferrer" target="_blank" href="${explorer(row.i, row.hash)}">${t('View transaction', 'Ver transação')} ↗</a>
-  ${unresolved(row) ? '<p>' + t('Do not resend. Check the status before sending again.', 'Não reenvie. Confira o status antes de enviar novamente.') + '</p>' + btn('status' + row.i, t('Check status', 'Consultar status'), 'outline') : ''}</div>`
+  ${!inbound && unresolved(row) ? '<p>' + t('Do not resend. Check the status before sending again.', 'Não reenvie. Confira o status antes de enviar novamente.') + '</p>' + btn('status' + row.i, t('Check status', 'Consultar status'), 'outline') : ''}</div>`
+  }
+  function inbox(hide) {
+    return (
+      '<h2>' +
+      t('Received this session', 'Recebidos nesta sessão') +
+      '</h2>' +
+      [...received.values()].map((row) => receipt(row, hide, true)).join('') +
+      btn(
+        'lookup',
+        t('Verify incoming payment', 'Verificar recebimento'),
+        'outline',
+      )
+    )
+  }
+  function lookup() {
+    show(
+      t('Verify incoming payment', 'Verificar recebimento'),
+      tabs() +
+        network(asset) +
+        '<label>' +
+        t('Transaction ID', 'ID da transação') +
+        '<input id="hash" autocomplete="off" spellcheck="false" maxlength="66"></label><p>' +
+        t(
+          'Check a direct payment to this wallet. The ID will be sent to ',
+          'Confira um pagamento direto para esta carteira. O ID será enviado a ',
+        ) +
+        (asset ? 'PublicNode.' : 'mempool.space.') +
+        '</p>' +
+        btn('trace', t('Check payment', 'Consultar pagamento'), 'dark'),
+    )
   }
   function activity(hide) {
     try {
@@ -139,6 +172,7 @@ export function payments({
   <input id="request" inputmode="decimal" maxlength="18" autocomplete="off" placeholder="${t('Optional', 'Opcional')}"></label>
   ${btn('request', t('Update QR', 'Atualizar QR'), 'outline')}
   ${btn('uri', t('Copy payment request', 'Copiar pedido de pagamento'), 'link')}
+  ${btn('lookup', t('Verify incoming payment', 'Verificar recebimento'), 'outline')}
   <small>${note(i)}</small>${i ? '<details><summary>' + t('Token contract', 'Contrato do token') + '</summary><code>' + token + '</code></details>' : ''}`,
     )
     const input = modal.querySelector('#request')
@@ -187,6 +221,18 @@ export function payments({
   }
   function failure(error) {
     const messages = {
+      hash: t(
+        'Enter the full transaction ID for this network.',
+        'Informe o ID completo desta rede.',
+      ),
+      unmatched: t(
+        'No matching direct payment to this address.',
+        'Nenhum pagamento direto para este endereço.',
+      ),
+      notfound: t(
+        'No receipt yet. Verify the network and check again later.',
+        'Ainda não há recibo. Confira a rede e tente novamente mais tarde.',
+      ),
       recipient: t(
         'Check the recipient, network and token. Use a different wallet on the selected test network.',
         'Confira destinatário, rede e token. Use outra carteira na rede de teste escolhida.',
@@ -242,6 +288,36 @@ export function payments({
     loading = true
     button.disabled = true
     try {
+      if (action === 'txid') {
+        const link = button.closest('.receipt').querySelector('a')
+        await navigator.clipboard.writeText(
+          new URL(link.href).pathname.split('/').pop(),
+        )
+        button.textContent = t('Copied', 'Copiado')
+        return
+      }
+      if (action === 'lookup') {
+        mode = 'lookup'
+        return lookup()
+      }
+      if (action === 'trace') {
+        const field = modal.querySelector('#hash')
+        const hash = field.value.trim().toLowerCase()
+        field.disabled = true
+        try {
+          const row = await incoming(i, hash, from(i))
+          if (!live() || !modal.open) return
+          received.set(i + hash, row)
+          render()
+          show(
+            t('Incoming payment', 'Pagamento recebido'),
+            receipt(row, false, true),
+          )
+        } finally {
+          field.disabled = false
+        }
+        return
+      }
       if (action === 'sync')
         return show(
           t('Check test balances', 'Consultar saldos de teste'),
@@ -340,6 +416,7 @@ export function payments({
         asset = Number(action.at(-1))
       if (!action.startsWith('pick'))
         mode = action === 'send' ? 'send' : 'receive'
+      if (mode === 'lookup') return lookup()
       if (mode === 'send') return compose()
       await receive()
     } catch (error) {
@@ -360,5 +437,5 @@ export function payments({
       }
     }
   }
-  return { act, reset, clear, cards, value, activity }
+  return { act, reset, clear, cards, value, activity, inbox }
 }

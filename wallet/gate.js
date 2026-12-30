@@ -15,7 +15,7 @@ export function gate({ t, btn, icon, pt, vault, available, landscape }) {
  <aside><small class="status">${t('Test mode', 'Modo de teste')}</small>${btn('lang', pt ? 'EN' : 'PT-BR', 'lang')}</aside></div></header>
  <article class="welcome">
  <section class="entry">
- <div class="art"><div class="edition">Developer Preview &nbsp; / &nbsp; 0.3</div>
+ <div class="art"><div class="edition">Developer Preview &nbsp; / &nbsp; 0.3.1</div>
  <div class="motto">${t('Your keys.<br>Your wallet.', 'Suas chaves.<br>Sua carteira.')}</div>
  ${landscape()}</div>
  <div class="setup"><h1>${title}</h1>

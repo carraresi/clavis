@@ -15,6 +15,8 @@ import {
   authorize,
   receiptStatus,
   inspectSigned,
+  incomingReceipt,
+  incoming,
   verifyChain,
   balances,
   status,
@@ -242,4 +244,63 @@ test('an unresolved payment in another tab blocks unlock and automatic replay', 
   assert.equal(unlock.mock.callCount(), 0)
   row.hash = 'bad'
   assert.throws(() => history(0, source))
+})
+
+test('receive rejects Bitcoin change, incorrect IDs and unsafe amounts', async () => {
+  const id = 'e'.repeat(64)
+  const tx = {
+    txid: id,
+    vin: [{ prevout: { scriptpubkey_address: source } }],
+    vout: [
+      { scriptpubkey_address: target, value: 10000 },
+      { scriptpubkey_address: source, value: 20000 },
+    ],
+    status: { confirmed: false },
+  }
+  const row = incomingReceipt(0, id, target, tx)
+  assert.equal(row.status, 'pending')
+  assert.equal(row.value, 10000n)
+  assert.throws(() => incomingReceipt(0, id, source, tx))
+  assert.throws(() => incomingReceipt(0, 'd'.repeat(64), target, tx))
+  tx.vout[0].value = 0.1
+  assert.throws(() => incomingReceipt(0, id, target, tx))
+  await assert.rejects(incoming(1, id, to), /hash/)
+})
+test('incoming token proof binds network token, amount, sender and receiver', () => {
+  const abi = new Interface([
+    'event Transfer(address indexed from,address indexed to,uint256 value)',
+  ])
+  const log = {
+    ...abi.encodeEventLog('Transfer', [from, to, 25000000n]),
+    address: token,
+    transactionHash: hash,
+  }
+  const receipt = {
+    transactionHash: hash,
+    from,
+    to: token,
+    status: '0x1',
+    logs: [log],
+  }
+  assert.equal(incomingReceipt(1, hash, to, receipt).value, 25000000n)
+  assert.throws(() => incomingReceipt(1, hash, from, receipt))
+  for (const change of [
+    { address: from },
+    { removed: true },
+    { transactionHash: '0x' + 'f'.repeat(64) },
+  ]) {
+    assert.throws(() =>
+      incomingReceipt(1, hash, to, {
+        ...receipt,
+        logs: [{ ...log, ...change }],
+      }),
+    )
+  }
+  for (const change of [
+    { from: to },
+    { status: '0x0' },
+    { logs: [log, log] },
+  ]) {
+    assert.throws(() => incomingReceipt(1, hash, to, { ...receipt, ...change }))
+  }
 })

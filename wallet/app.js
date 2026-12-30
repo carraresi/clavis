@@ -148,7 +148,7 @@ function render() {
         : ''
     }
     ${page === 'backup' ? `<section class="panel"><h2>${t('Backup references', 'Referências do backup')}</h2>${addresses(state)}</section>` : ''}
-    ${page === 'history' ? `<section class="panel wide"><h2>${t('This session', 'Nesta sessão')}</h2>${activity()}<h2>${t('Sent from this browser', 'Envios deste navegador')}</h2>${pay.activity(hidden)}</section>` : ''}
+    ${page === 'history' ? `<section class="panel wide"><h2>${t('This session', 'Nesta sessão')}</h2>${activity()}${pay.inbox(hidden)}<h2>${t('Sent from this browser', 'Envios deste navegador')}</h2>${pay.activity(hidden)}</section>` : ''}
     </div>
     <footer>Clavis Wallet · ${t('Open source', 'Código aberto')}<span>${t('Built with Tether WDK', 'Feita com Tether WDK')}</span></footer>
     </article>`

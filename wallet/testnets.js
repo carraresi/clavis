@@ -430,3 +430,62 @@ export async function status({ i, hash, from, to, value }) {
   const r = await rpc('eth_getTransactionReceipt', [hash])
   return receiptStatus(r, { hash, from, to, value })
 }
+
+// A sender's screenshot or a balance change alone is not proof of receipt.
+// Only direct payments to this wallet are supported. Reject Bitcoin change.
+export function incomingReceipt(i, hash, to, tx) {
+  check(validHash(i, hash), 'hash')
+  destination(i, to)
+  if (!i) {
+    check(
+      tx?.txid === hash &&
+        Array.isArray(tx.vin) &&
+        tx.vin.length > 0 &&
+        tx.vin.every(
+          (input) =>
+            input.prevout?.scriptpubkey_address &&
+            input.prevout.scriptpubkey_address !== to,
+        ),
+      'unmatched',
+    )
+    const outputs = tx.vout.filter((out) => out.scriptpubkey_address === to)
+    check(
+      outputs.length > 0 &&
+        outputs.every(
+          (out) => Number.isSafeInteger(out.value) && out.value > 0,
+        ),
+      'unmatched',
+    )
+    const value = outputs.reduce((sum, out) => sum + BigInt(out.value), 0n)
+    return {
+      i,
+      hash,
+      to,
+      value,
+      status: tx.status?.confirmed === true ? 'confirmed' : 'pending',
+    }
+  }
+  check(tx, 'notfound')
+  check(
+    tx.status === '0x1' && tx.logs?.length === 1 && getAddress(tx.to) === token,
+    'unmatched',
+  )
+  const event = erc.parseLog(tx.logs[0])
+  check(
+    event?.name === 'Transfer' &&
+      event.args[1] === to &&
+      event.args[0] !== to &&
+      event.args[2] > 0n,
+    'unmatched',
+  )
+  const row = { i, hash, from: event.args[0], to, value: event.args[2] }
+  return { ...row, status: receiptStatus(tx, row) }
+}
+export async function incoming(i, hash, to) {
+  check(validHash(i, hash), 'hash')
+  await verifyChain(i)
+  const tx = i
+    ? await rpc('eth_getTransactionReceipt', [hash])
+    : await read('/tx/' + hash)
+  return incomingReceipt(i, hash, to, tx)
+}

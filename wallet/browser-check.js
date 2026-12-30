@@ -1,3 +1,4 @@
+import { virtual } from './virtual-authenticator.js'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -43,27 +44,7 @@ async function load(p, files) {
     await p.locator('input').nth(i).setInputFiles(files[i])
   await click(p, 'check')
 }
-async function virtual(page, prf = true) {
-  const cdp = await page.context().newCDPSession(page)
-  await cdp.send('WebAuthn.enable')
-  const { authenticatorId } = await cdp.send(
-    'WebAuthn.addVirtualAuthenticator',
-    {
-      options: {
-        protocol: 'ctap2',
-        ctap2Version: 'ctap2_1',
-        transport: 'internal',
-        hasResidentKey: true,
-        hasUserVerification: true,
-        isUserVerified: true,
-        automaticPresenceSimulation: true,
-        hasPrf: prf,
-      },
-    },
-  )
-  return () =>
-    cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId })
-}
+
 try {
   const a = await open(1280)
   await virtual(a)
