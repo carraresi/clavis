@@ -18,7 +18,9 @@ createServer(async (req, res) => {
       .writeHead(200, {
         'Content-Type': type + '; charset=utf-8',
         'Content-Security-Policy':
-          "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+          "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://mempool.space/signet/api/ https://ethereum-sepolia-rpc.publicnode.com; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+        'Strict-Transport-Security': 'max-age=86400',
+        'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
         'Referrer-Policy': 'no-referrer',
         'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',

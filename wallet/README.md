@@ -1,6 +1,17 @@
-# Clavis Wallet · Developer Preview 0.2
+# Clavis Wallet · Testnet Preview 0.3
 
-Create a disposable wallet, save two files and check both addresses in a fresh browser. The lab runs offline after loading. **Never send funds, import real keys or share either file.**
+Send and receive test assets on Bitcoin Signet and Ethereum Sepolia. Clavis uses Tether WDK locally. **No mainnet, real funds, real keys or production use.** The Sepolia token is an Aave test asset. It has no monetary value or redemption rights.
+
+## Try a payment between two browsers
+
+1. Open separate profiles for the payer and recipient. Create disposable wallets. Save and check backups first.
+2. On the receiving side, select **Receive** and choose Bitcoin or USDT · Aave. Enter an optional amount, select **Update QR**, then **Copy payment request**. Only share a test address or payment request. Never share recovery files.
+3. The payer needs Signet coins or [Aave test USDT on Sepolia](https://sepolia.etherscan.io/token/0xaA8E23Fb1079EA71e0a56F48a2aA51851D8433D0) plus Sepolia ETH for gas. This app does not supply tokens. **Check balances** reads both networks on demand. An em dash means no current reading.
+4. Choose **Send** on the same network and paste the request. A bare address requires a separate amount. Bitcoin amounts use whole satoshis. The test token supports six decimals. Check the full address and network independently of the QR.
+5. Choose **Review payment**. Check the credit, fee and total. Close to cancel. Only **Sign and send** initiates signing and submission. A protected wallet asks for its passkey again. Temporary wallets use the explicit button alone.
+6. Use **Activity → Check status** and the explorer to inspect the outgoing transaction. If the result is uncertain, do not repeat it from another device. Refresh the receiving balance after inclusion. Incoming history and automatic notifications are not implemented.
+
+**Privacy.** Public network queries disclose test addresses and IP information to mempool.space or PublicNode. Fee estimation may disclose recipient and amount. Signed test transactions are public. Outgoing metadata persists unencrypted in this browser, including for temporary wallets. See [security and limits](ARCHITECTURE.md).
 
 ## Run locally
 
@@ -14,7 +25,7 @@ npm run build
 npm start
 ```
 
-Open [the wallet](http://localhost:3000/). Keep this terminal running. From a second terminal in this directory run `npm run test:browser`. Set `CHROMIUM` to a local Chromium executable if it differs from /usr/bin/chromium. Rebuild after editing. Root-level `npm start` still opens the educational simulator on 4173.
+Open [the wallet](http://localhost:3000/). Keep this terminal running. From a second terminal in this directory run `npm run test:browser`. Set `CHROMIUM` to a local Chromium executable if it differs from /usr/bin/chromium. Rebuild after editing. Run `npm run test:networks` for an optional read-only check of the public endpoints without wallet addresses. Root-level `npm start` still opens the educational simulator on 4173.
 
 ## Try a passkey
 
@@ -28,7 +39,7 @@ Clearing site data, losing the passkey or moving to a different origin can make 
 
 ## Try recovery
 
-1. Open Recovery. Record the two test addresses privately and independently of the files. A temporary session disappears on reload.
+1. Open Recovery. Record the Signet and Sepolia addresses privately and independently of the files. A temporary session disappears on reload.
 2. Select Back up wallet. Save the encrypted wallet, move it out of Downloads, then save the key somewhere else. Avoid synced folders. Anyone holding both can recover this identity. Losing either file can prevent recovery.
 3. In a fresh profile, choose Restore from backup. Select wallet first and key second. Check both full addresses against your records. A valid pair can belong to someone else.
 4. Cancel if either differs. Choose Open restored wallet for a temporary session. In a profile without a saved wallet, choose Save with passkey and register a new passkey. Lock, unlock and compare both addresses again. A saved vault cannot be overwritten.
@@ -38,14 +49,12 @@ Clearing site data, losing the passkey or moving to a different origin can make 
 node verify.js /path/to/clavis-test-wallet.json /other/path/to/clavis-test-key.json
 ```
 
-The verifier derives both public addresses without WDK, a Clavis account or an RPC. The standalone Node decoder uses its own implementation of the file format. A match confirms consistency with the supplied reference addresses. It cannot establish who owns the files, prove a spend or identify a substituted pair. See [the format and limitations](ARCHITECTURE.md).
+The verifier derives the original regtest and Ethereum backup references without WDK, a Clavis account or an RPC. Signet reuses the regtest witness program with the tb prefix. The standalone Node decoder uses its own implementation of the file format. A match confirms consistency with the supplied reference addresses. It cannot establish who owns the files, prove a spend or identify a substituted pair. See [the format and limitations](ARCHITECTURE.md).
 
 ## Teste em português
 
 Selecione PT-BR e Criar com chave de acesso. Pode haver duas confirmações. Sem suporte ao PRF, escolha a carteira temporária. Abra Recuperação. Anote os dois endereços de teste em separado. Salve a carteira criptografada e guarde a chave em outro lugar. Em outro navegador, selecione Restaurar backup. Escolha primeiro a carteira e depois a chave. Compare os dois endereços com suas anotações antes de abrir a carteira restaurada. Em um perfil vazio, selecione Salvar com chave de acesso. A chave sozinha não recupera dados apagados. Nunca envie dinheiro ou compartilhe os arquivos.
 
-## What the payment screen does
-
-The initial zero is a local placeholder. No balances or prices are fetched. Receive shows an address and QR for inspection only. Review payment uses a fresh disposable recipient. Switch assets and amounts. Bitcoin quotes use a fictional input. USDT uses an example gas fee in ETH. There is no deployed token, signing flow, deposit detection, broadcast or receipt.
+Em **Receber**, selecione a rede, informe o valor opcional e atualize o QR. Copie o pedido e cole em **Enviar** na outra carteira. Confira a rede, o endereço, o valor e a taxa. Para o token de teste da Aave, são necessários ETH da Sepolia para a taxa. Confira o resultado em **Atividade** e consulte o saldo do destinatário. Se houver dúvida, não reenvie.
 
 [Engineering notes and priorities](ARCHITECTURE.md) · [Apache 2.0](../LICENSE)

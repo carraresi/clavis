@@ -6,6 +6,7 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
 })
 const errors = []
+const mocked = new WeakSet()
 async function open(width) {
   const p = await browser.newPage({ viewport: { width, height: 844 } })
   p.setDefaultTimeout(5000)
@@ -18,7 +19,12 @@ async function open(width) {
         'http://localhost:3000/style.css',
         'http://localhost:3000/clavis.svg',
       ].includes(req.url()) &&
-      !req.url().startsWith('blob:')
+      !req.url().startsWith('blob:') &&
+      !(
+        mocked.has(p) &&
+        req.url().startsWith('https://mempool.space/signet/api/') &&
+        req.method() === 'GET'
+      )
     )
       errors.push('network')
   })
@@ -67,19 +73,63 @@ try {
   await click(a, 'hide')
   await click(a, 'receive')
   await a.waitForSelector('dialog img')
-  assert.ok((await a.innerText('code')).startsWith('bcrt1q'))
+  const recipient = await a.innerText('code')
+  assert.ok(recipient.startsWith('tb1q'))
+  await a.fill('#request', '25000')
+  await click(a, 'request')
+  await a.waitForFunction(
+    () => document.querySelector('#request')?.value === '25000',
+  )
   await click(a, 'pick1')
   await a.waitForFunction(() =>
     document.querySelector('code').textContent.startsWith('0x'),
   )
   await click(a, 'close')
   await click(a, 'send')
-  await a.getByText('25 USDT + 0.00008 ETH').waitFor()
+  await a.fill('#to', '0x' + '0'.repeat(40))
+  await a.fill('#amount', '2')
+  await click(a, 'quote')
+  await a.waitForSelector('[role=alert]:not(:empty)')
   await click(a, 'pick0')
-  await a.getByText('25,282 sat').waitFor()
-  await click(a, 'size1')
-  await a.getByText('50,282 sat').waitFor()
+  await a.fill('#to', recipient)
+  await a.fill('#amount', '25000')
+  await click(a, 'quote')
+  await a.waitForSelector('[role=alert]:not(:empty)')
   await a.keyboard.press('Escape')
+  const payer = await open(390)
+  await click(payer, 'temporary')
+  await click(payer, 'send')
+  mocked.add(payer)
+  await payer.route('https://mempool.space/signet/api/**', async (route) => {
+    const path = route.request().url()
+    const body = path.endsWith('/block-height/0')
+      ? '00000008819873e925422c1ff0f99f7cc9bbb232af63a077a480a3633bee1ef6'
+      : path.endsWith('/utxo')
+        ? JSON.stringify([
+            {
+              txid: 'a'.repeat(64),
+              vout: 0,
+              value: 100000,
+              status: { confirmed: true, block_height: 42 },
+            },
+          ])
+        : JSON.stringify({ halfHourFee: 2 })
+    await route.fulfill({
+      headers: { 'access-control-allow-origin': '*' },
+      body,
+    })
+  })
+  await payer.fill('#to', 'bitcoin:' + recipient + '?amount=0.00025')
+  await payer.fill('#amount', '25001')
+  await click(payer, 'quote')
+  await payer.waitForSelector('[role=alert]:not(:empty)')
+  await payer.fill('#amount', '25000')
+  await click(payer, 'quote')
+  await payer.waitForSelector('[data-do=approve]')
+  await payer.getByText('25282 sat', { exact: true }).waitFor()
+  await click(payer, 'edit')
+  assert.equal(await payer.inputValue('#amount'), '25000')
+  await payer.keyboard.press('Escape')
   await click(a, 'save')
   const files = []
   for (const action of ['file0', 'file1']) {

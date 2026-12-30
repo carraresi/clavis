@@ -1,8 +1,9 @@
 import { gate } from './gate.js'
 import { readVault, enroll, unseal } from './vault.js'
 import { icon } from '../web/icons.js'
-import QR from 'qrcode'
-import { fresh, derive, quoteBitcoin } from './core.js'
+import { paymentAddress } from './testnets.js'
+import { payments, networks } from './payments-ui.js'
+import { fresh, derive } from './core.js'
 import { seal, recover } from './backup.js'
 
 const main = document.querySelector('main')
@@ -23,12 +24,13 @@ function lock() {
   deadline = 0
   modal.close()
   modal.replaceChildren()
-  state = files = peer = pending = null
+  pay.reset()
+  state = files = pending = null
   verified = false
   events.length = 0
   page = 'wallet'
-  asset = 0
-  hidden = larger = false
+
+  hidden = false
   render()
 }
 for (const type of ['pointerdown', 'keydown', 'wheel'])
@@ -48,15 +50,13 @@ window.addEventListener('pagehide', () => {
 })
 let pt = false,
   hidden = false,
-  asset = 0,
   page = 'wallet',
   state,
   files,
   verified = false
 const t = (en, br) => (pt ? br : en)
-const labels = ['Bitcoin', 'Tether USD']
-const symbols = ['BTC', 'USDT']
-const networks = ['Bitcoin regtest', 'Local EVM · 31337']
+const labels = ['Bitcoin', 'USDT · Aave']
+
 const events = []
 const btn = (action, label, cls = '') =>
   `<button class="${cls}" data-do="${action}">${label}</button>`
@@ -119,13 +119,13 @@ function render() {
     <article>
     <div class="session"><small>${icon(state.protected ? 'key' : 'clock', 17)}${state.protected ? t('Passkey · Locks after 5 min idle', 'Chave de acesso · Bloqueio após 5 min') : t('Temporary · Lost on reload', 'Temporária · Some ao recarregar')}</small>${btn(state.protected ? 'lock' : 'end', state.protected ? t('Lock', 'Bloquear') : t('End session', 'Sair'), 'active')}</div>
     <section class="heading"><h1>${page === 'history' ? history : page === 'backup' ? recovery : t('My wallet', 'Minha carteira')}</h1>
-    <small>${icon('shield', 17)}${t('Local only · No real funds', 'Só neste navegador · Sem dinheiro real')}</small></section>
+    <small>${icon('shield', 17)}${t('Test networks · No real funds', 'Redes de teste · Sem dinheiro real')}</small></section>
     ${
       page === 'wallet'
         ? `<section class="hero">${landscape()}
-      <div class="caption">${t('Test balance', 'Saldo de teste')}${btn('hide', icon(hidden ? 'closed' : 'eye', 19))}</div>
-      <div class="amount">${hidden ? '••••' : pt ? 'US$ 0,00' : '$0.00'}</div>
-      <div class="actions">${btn('receive', icon('receive') + t('Receive', 'Receber'), 'primary')}${btn('send', icon('send') + t('Review payment', 'Revisar pagamento'), 'glass')}</div>
+      <div class="caption">${t('Bitcoin · Signet', 'Bitcoin · Signet')}${btn('hide', icon(hidden ? 'closed' : 'eye', 19))}</div>
+      <div class="amount">${hidden ? '••••' : pay.value(0) === '—' ? btn('sync', icon('reset', 18) + t('Check balances', 'Consultar saldos'), 'hero-check') : pay.value(0)}</div>
+      <div class="actions">${btn('receive', icon('receive') + t('Receive', 'Receber'), 'primary')}${btn('send', icon('send') + t('Send', 'Enviar'), 'glass')}</div>
     </section>`
         : ''
     }
@@ -133,7 +133,7 @@ function render() {
     ${
       page === 'wallet'
         ? `<section class="panel"><h2>${t('Assets', 'Ativos')}</h2>
-      ${labels.map((label, i) => btn('coin' + i, coin(i) + `<div>${label}<small>${networks[i]}</small></div><strong>${hidden ? '••••' : '0'} ${symbols[i]}</strong>${arrow}`, 'row')).join('')}
+      ${labels.map((label, i) => btn('coin' + i, coin(i) + `<div>${label}<small>${networks[i]}</small></div><strong>${hidden ? '••••' : pay.value(i)}</strong>${arrow}`, 'row')).join('')}${pay.cards(hidden)}
     </section>`
         : ''
     }
@@ -147,8 +147,8 @@ function render() {
     </section>`
         : ''
     }
-    ${page === 'backup' ? `<section class="panel"><h2>${t('Your test addresses', 'Seus endereços de teste')}</h2>${addresses(state)}</section>` : ''}
-    ${page === 'history' ? `<section class="panel wide"><h2>${t('This session', 'Nesta sessão')}</h2>${activity()}</section>` : ''}
+    ${page === 'backup' ? `<section class="panel"><h2>${t('Backup references', 'Referências do backup')}</h2>${addresses(state)}</section>` : ''}
+    ${page === 'history' ? `<section class="panel wide"><h2>${t('This session', 'Nesta sessão')}</h2>${activity()}<h2>${t('Sent from this browser', 'Envios deste navegador')}</h2>${pay.activity(hidden)}</section>` : ''}
     </div>
     <footer>Clavis Wallet · ${t('Open source', 'Código aberto')}<span>${t('Built with Tether WDK', 'Feita com Tether WDK')}</span></footer>
     </article>`
@@ -162,8 +162,11 @@ function render() {
     )
 }
 function addresses(s) {
-  return s.addresses
-    .map((a, i) => `<p>${networks[i]}<code>${a}</code></p>`)
+  return [paymentAddress(s.addresses, 0), s.addresses[1], s.addresses[0]]
+    .map(
+      (a, i) =>
+        `<p>${['Bitcoin Signet', 'Ethereum Sepolia', 'Bitcoin regtest · v0.2'][i]}<code>${a}</code></p>`,
+    )
     .join('')
 }
 function show(title, content) {
@@ -171,47 +174,17 @@ function show(title, content) {
   modal.querySelector('button').setAttribute('aria-label', t('Close', 'Fechar'))
   if (!modal.open) modal.showModal()
 }
-const tabs = () =>
-  '<div class="tabs">' +
-  symbols
-    .map((name, i) => btn('pick' + i, name, asset === i ? 'active' : ''))
-    .join('') +
-  '</div>'
-async function receive() {
-  const address = state.addresses[asset]
-  const qr = await QR.toDataURL(
-    asset ? 'ethereum:' + address + '@31337' : address,
-    { width: 204, margin: 4 },
-  )
-  show(
-    t('Test address', 'Endereço de teste'),
-    tabs() +
-      `<center>${networks[asset]}<img src="${qr}" alt="QR"><code>${address}</code></center>
-  <p>${t('Offline. No deposits or balance updates. Never send funds to this address.', 'Sem conexão ou atualização de saldo. Nunca envie dinheiro para este endereço.')}</p>${btn('copy', t('Copy test address', 'Copiar endereço de teste'), 'dark')}`,
-  )
-}
-let picking, peer, pending
-let larger = false
-async function review() {
-  const value = larger ? 50000n : 25000n
-  const format = (n) => n.toLocaleString(pt ? 'pt-BR' : 'en-US') + ' sat'
-  const quoted = asset
-    ? 0n
-    : await quoteBitcoin(state.addresses[0], peer[0], value)
-  const amount = asset ? (larger ? '50 USDT' : '25 USDT') : format(value)
-  const fee = asset ? (pt ? '0,00008 ETH' : '0.00008 ETH') : format(quoted)
-  show(
-    t('Payment review', 'Revisão do pagamento'),
-    tabs() +
-      `
-    <p>${asset ? t('Example USDT transfer. The gas fee is illustrative.', 'Exemplo de envio de USDT com taxa de rede ilustrativa.') : t('WDK fee estimate at 2 sat/vB using one fictional input.', 'Estimativa do WDK a 2 sat/vB com uma entrada fictícia.')}</p>
-    <div class="tabs">${[0, 1].map((i) => btn('size' + i, asset ? (i ? '50' : '25') + ' USDT' : format(i ? 50000n : 25000n), Number(larger) === i ? 'active' : '')).join('')}</div><strong>${networks[asset]}</strong><p>${t('Recipient', 'Destinatário')}<code>${peer[asset]}</code></p>
-    <div class="line">${t('Recipient gets', 'Destinatário recebe')}<strong>${amount}</strong></div>
-    <div class="line">${t('You pay the fee', 'Taxa por sua conta')}<strong>${fee}</strong></div>
-    <div class="line">${t('You spend', 'Você gasta')}<strong>${asset ? amount + ' + ' + fee : format(value + quoted)}</strong></div>
-    <p>${t('No test funds. Signing and sending are disabled.', 'Sem saldo de teste. Assinatura e envio desativados.')}</p>${btn('close', t('Done', 'Concluir'), 'dark')}`,
-  )
-}
+let pending
+const pay = payments({
+  wallet: () => (deadline && Date.now() >= deadline ? null : state),
+  unlock: () => (state.protected ? unseal(vault) : state.phrase),
+  t,
+  btn,
+  icon,
+  show,
+  render,
+  modal,
+})
 function save() {
   show(
     t('Back up wallet', 'Fazer backup'),
@@ -232,6 +205,7 @@ function restore() {
   )
 }
 modal.onclose = () => {
+  pay.clear()
   pending = null
   files = null
   modal.replaceChildren()
@@ -355,6 +329,7 @@ document.addEventListener('click', async (e) => {
               : `<p>${t('Compare both addresses with your own records. Restoring discards the current session and any unsaved wallet.', 'Confira os dois endereços com seus registros. A restauração descarta a sessão e a carteira atual se ela não foi salva.')}</p>${btn('replace', t('Replace current wallet', 'Substituir carteira atual'), 'dark')}`),
       )
     } else if (action === 'replace' && pending && !state?.protected) {
+      pay.reset()
       state = pending
       files = null
       verified = true
@@ -362,22 +337,8 @@ document.addEventListener('click', async (e) => {
       record('Wallet restored', 'Carteira restaurada')
       modal.close()
       page = 'backup'
-    } else if (action === 'copy') {
-      await navigator.clipboard.writeText(state.addresses[asset])
-      button.textContent = t('Copied', 'Copiado')
-      return
     } else {
-      if (action.startsWith('size')) {
-        larger = action === 'size1'
-        return await review()
-      }
-      if (action.startsWith('coin') || action.startsWith('pick'))
-        asset = Number(action.at(-1))
-      if (!action.startsWith('pick'))
-        picking = action === 'send' ? 'review' : 'receive'
-      if (picking === 'receive') return await receive()
-      peer ??= await derive(fresh())
-      return await review()
+      return await pay.act(action, button)
     }
     render()
   } catch (error) {
@@ -434,7 +395,11 @@ document.addEventListener('click', async (e) => {
 })
 
 async function start() {
-  if (!crypto.subtle) throw Error()
+  if (
+    !crypto.subtle ||
+    (location.protocol !== 'https:' && location.hostname !== 'localhost')
+  )
+    throw Error()
   try {
     vault = await readVault()
     available = Boolean(

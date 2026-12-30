@@ -15,7 +15,7 @@ export function gate({ t, btn, icon, pt, vault, available, landscape }) {
  <aside><small class="status">${t('Test mode', 'Modo de teste')}</small>${btn('lang', pt ? 'EN' : 'PT-BR', 'lang')}</aside></div></header>
  <article class="welcome">
  <section class="entry">
- <div class="art"><div class="edition">Developer Preview &nbsp; / &nbsp; 0.2</div>
+ <div class="art"><div class="edition">Developer Preview &nbsp; / &nbsp; 0.3</div>
  <div class="motto">${t('Your keys.<br>Your wallet.', 'Suas chaves.<br>Sua carteira.')}</div>
  ${landscape()}</div>
  <div class="setup"><h1>${title}</h1>
@@ -24,6 +24,6 @@ export function gate({ t, btn, icon, pt, vault, available, landscape }) {
  ${btn('restore', icon('reset') + t('Restore from backup', 'Restaurar backup'), 'outline')}
  ${btn('temporary', t('Try a temporary wallet', 'Testar uma carteira temporária') + icon('go', 16), 'link')}
  <small>${icon('shield', 18)}${t('No real funds. Test addresses only.', 'Sem fundos reais. Só endereços de teste.')}</small></div></section>
- <footer>Bitcoin regtest · USDT ${t('example', 'de exemplo')}<span>${t('Open source · Built with Tether WDK', 'Código aberto · Feita com Tether WDK')}</span></footer>
+ <footer>Bitcoin Signet · USDT Sepolia<span>${t('Open source · Built with Tether WDK', 'Código aberto · Feita com Tether WDK')}</span></footer>
  </article>`
 }

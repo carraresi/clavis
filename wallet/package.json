@@ -8,7 +8,8 @@
     "start": "node serve.js",
     "test": "node --test *.spec.js",
     "test:browser": "node browser-check.js",
-    "format": "prettier --write --no-semi --single-quote *.js *.cjs *.css index.html"
+    "format": "prettier --write --no-semi --single-quote *.js *.cjs *.css index.html",
+    "test:networks": "node check-networks.js"
   },
   "dependencies": {
     "@scure/bip32": "2.5.0",
@@ -17,6 +18,7 @@
     "@tetherto/wdk": "1.0.0-beta.24",
     "@tetherto/wdk-wallet-btc": "1.0.0-beta.19",
     "@tetherto/wdk-wallet-evm": "1.0.0-beta.29",
+    "bitcoinjs-lib": "7.0.2",
     "buffer": "6.0.3",
     "esbuild": "0.28.2",
     "ethers": "6.18.0",
@@ -35,5 +37,5 @@
   "engines": {
     "node": ">=24"
   },
-  "version": "0.2.0"
+  "version": "0.3.0"
 }

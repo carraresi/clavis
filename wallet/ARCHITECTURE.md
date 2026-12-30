@@ -11,18 +11,33 @@ The isolated branch starts at #10, aaec5e0. The latest two main documentation co
 |Order|Expected impact|Evidence to collect next|
 |---|---|---|
 |1. Adoption|People can recover without a login or provider.|Observe first-time users restoring in a fresh browser and refusing a different pair. Record completion and first point of confusion in both languages.|
-|2. Commercial use|A payer can identify network, recipient, amount and fee asset.|Ask users to explain the debit before approval. Next connect an isolated mock USDT contract and Bitcoin Core regtest, verify receipts, and block duplicate submissions after interruption.|
+|2. Commercial use|A payer can identify network, recipient, amount and fee asset.|Ask users to explain the debit before approval. Verify both sides of a funded testnet transfer and repeat the interrupted-submission drill.|
 |3. Rodrigo Carraresi’s technical visibility|Other developers can reproduce independent recovery.|Measure time from a clean checkout to both matching addresses. Prepare a public walkthrough only after review and approval.|
 
 These are hypotheses. Keep contact forms, analytics and any personal branding outside the signing and recovery flows.
 
 ## Architecture and dependencies
 
-- serve.js serves four static resources. Local launch binds loopback. The explicit preview flag binds all interfaces for an authenticated Cloud preview. CSP blocks application connections and remote scripts. There is no wallet API, session service or telemetry. Only the encrypted local vault and its metadata persist in IndexedDB.
-- core.js uses Tether WDK beta.24, Bitcoin beta.19 and EVM beta.29. A fresh 24-word English BIP39 mnemonic lives in JS memory. No passphrase. Regtest uses native SegWit at `m/84'/1'/0'/0/0`. The local EVM account on chain 31337 uses `m/44'/60'/0'/0/0`. These match payments/recovery-process.js. Bitcoin always gets an explicit offline client. EVM has no RPC provider.
-- A separate read-only WDK Bitcoin account uses a nonexistent 100,000 sat output patterned after payments/bitcoin.js. At 2 sat/vB the pinned build quoted 282 sat for 25,000 sat. No node verifies the input. USDT is a six-decimal test concept with no issuer contract. An EVM address can work on real networks. Never fund it. The QR includes chain 31337 but a copied raw address carries no chain information.
+- serve.js serves four static resources. Local launch binds loopback. The explicit preview flag binds all interfaces for an authenticated Cloud preview. CSP allows connections only to the two pinned HTTPS test endpoints and prevents remote scripts. The preview proxy terminates TLS. Only localhost may run over HTTP. There is no wallet API, session service or telemetry. The encrypted vault persists in IndexedDB. Public outgoing metadata uses separate browser storage.
+- core.js uses Tether WDK beta.24, Bitcoin beta.19 and EVM beta.29. A fresh 24-word English BIP39 mnemonic lives in JS memory. No passphrase. Regtest uses native SegWit at `m/84'/1'/0'/0/0`. The local EVM account on chain 31337 uses `m/44'/60'/0'/0/0`. These match payments/recovery-process.js. These are portable backup references. Offline derivation has no RPC provider.
+- testnets.js uses bitcoinjs-lib for network-aware encoding and transaction decoding. It re-encodes the existing regtest witness program as a Signet address. Tests compare it with WDK testnet derivation. Never infer a chain from an address alone. Bitcoin test networks share tb addresses and Ethereum accounts have the same address on multiple chains.
+- The old 100,000 sat fixture in core.js remains a regression test. It cannot fund the payment screen.
 - esbuild bundles Buffer, events, qrcode and the SDK locally. Unsupported TCP, TLS and Ledger imports fail closed. wipe.js replaces the native sodium memory-zero call with byte-array fill. SDK instances are disposed in finally blocks. Immutable strings, copies and browser memory cannot be reliably erased.
 - verify.js uses scure BIP39, BIP32, btc-signer and ethers. Playwright Core drives an installed Chromium. Prettier handles source formatting. package-lock.json pins dependencies. The ethers ws override follows payments. Run npm audit after changes and review the browser aliases on every SDK upgrade. A clean dependency audit cannot establish wallet security.
+
+## Payment boundary
+
+The browser queries [mempool.space Signet](https://mempool.space/signet/api/block-height/0) and [PublicNode Sepolia](https://ethereum-sepolia-rpc.publicnode.com) directly. Requests omit credentials, time out after 12 seconds and reject redirects. The caller cannot supply RPC URLs or arbitrary contracts. The app checks the genesis hash on both networks. Sepolia also requires chain 11155111, a pinned runtime code hash, six decimals and the [Aave address book](https://github.com/bgd-labs/aave-address-book/blob/main/src/AaveV3Sepolia.sol) USDT_UNDERLYING address. No contract was deployed for this project. A single provider per chain remains a source of availability and data-integrity risk.
+
+- Signet accepts native P2WPKH and a strict BIP21 subset. Use 1,000 to 1,000,000 sat. WDK selects confirmed outputs and quotes the recommended half-hour rate. Caps are 50 sat/vB and 5,000 sat total. Before submission Clavis decodes the signed transaction and checks inputs, recipient, change and exact fee.
+- Sepolia accepts an address or a restricted EIP-681 request for the pinned Aave test asset. The test limit is 10,000 units. Contract recipients, zero address, self transfers and pending sender nonces are refused. Only transfer(address,uint256) is encoded. The legacy gas price uses twice the RPC suggestion and gas limit includes a 20% buffer. The maximum is 150,000 gas and 0.001 Sepolia ETH. The review shows the ceiling. WDK quotes the call. The decoded signed transaction must match chain, sender, nonce, contract, calldata, gas and zero native value.
+- Approval expires after 90 seconds. The app rechecks funds, network and fees before WDK signing. A protected wallet requires a fresh passkey assertion. An explicit button authorizes temporary sessions. Closing a review cannot cancel an already submitted transaction.
+- journal.js serializes sends per asset and sender through Web Locks. Before POST it saves the expected transaction hash and unknown status. The last 25 outgoing records per account and asset include public addresses, amounts and status in unencrypted localStorage. No raw signed bytes are persisted. Pending or uncertain attempts block another send until resolved. No automatic retry. Unknown or permanently dropped transactions may stay blocked. This protection does not span different profiles, cleared storage or devices.
+- Status checks match a Signet output or the Sepolia receipt and exact Transfer event. Confirmed means included according to the provider. Reorgs and economic finality remain outside this preview. Incoming balances refresh manually. The local journal is not a full chain index.
+
+## Roadmap
+
+Verify funded two-wallet send and receive on both test networks and repeat on physical phones. Next evaluate swaps and bridges. DeFi follows separately. Keep mainnet disabled.
 
 ## Local vault v1
 
@@ -42,6 +57,6 @@ This format is specific to the web lab. Android backups are incompatible. Both f
 
 ## Local evidence
 
-On Node 24 and Linux Chromium, clean install, build, four wallet tests, 23 root checks and the browser flow passed. Chromium uses CTAP 2.1 virtual authenticators. Checks cover enrollment, reload, manual and idle lock, reauthorization, rejection of altered ciphertext, cancellation, authenticator removal, missing PRF and re-enrollment after recovery. Browser coverage includes desktop and narrow Portuguese layouts, fee switching, QR display, two downloads, independent verification, reversed files, cancellation and replacement in a second browser context. Unit tests reject altered and mixed pairs. This covers one browser engine on one host. Physical phones, live chains, Android compatibility and production readiness remain unverified.
+On Node 24 and Linux Chromium, clean install, build, 13 wallet tests, 23 root checks and the browser flow passed. Chromium uses CTAP 2.1 virtual authenticators. Checks cover enrollment, reload, manual and idle lock, reauthorization, rejection of altered ciphertext, cancellation, authenticator removal, missing PRF and re-enrollment after recovery. Browser coverage includes desktop and narrow Portuguese layouts, a two-wallet Signet review using fixture outputs, QR display, two downloads, independent verification, reversed files, cancellation and replacement in a second browser context. Unit tests reject altered and mixed pairs. This covers one browser engine on one host. Read-only public checks verified network identity, token bytecode and empty balances. Sepolia fee review used controlled balance and gas responses. No funded signing, broadcast or live settlement was tested. Physical phones and production readiness remain unverified.
 
 See [the reference implementation review](REFERENCES.md) for reuse decisions and release checks.
