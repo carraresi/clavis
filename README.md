@@ -18,6 +18,8 @@ Clavis lets you practice that decision in English or Brazilian Portuguese. Open 
 
 > **Use fictional funds only.** The simulator creates no keys, accepts no deposits and never connects to a blockchain. Completing an exercise cannot verify a real backup. Never enter your recovery words.
 
+[Try one exercise in your browser](https://rodrigocarraresi.com/en/projects/clavis-wallet/). You sent Ana 25 USDT. Which entry in the fictional payment history shows the transfer?
+
 ## Run locally
 
 Use Node.js 22 or later. There are no packages to install.
