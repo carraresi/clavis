@@ -1,8 +1,11 @@
 import QR from 'qrcode'
+import { readPhoto } from './qr-photo.js'
 import {
   balances,
   incoming,
   prepare,
+  prepareClaim,
+  faucet,
   parseRequest,
   token,
   display,
@@ -98,9 +101,9 @@ export function payments({
       failed: t('Failed', 'Falhou'),
       unknown: t('Submission uncertain', 'Envio incerto'),
     }
-    return `<div class="receipt"><strong>${labels[row.status]} · ${hide ? '••••' : display(row.i, BigInt(row.value))}</strong>
+    return `<div class="receipt"><strong>${row.claim ? t('Aave faucet · ', 'Faucet Aave · ') : ''}${labels[row.status]} · ${hide ? '••••' : display(row.i, BigInt(row.value))}</strong>
   <small>${networks[row.i]}</small>
-  ${hide ? '' : '<code>' + row.to + '</code>' + btn('txid', t('Copy transaction ID', 'Copiar ID da transação'), 'link')}
+  ${hide ? '' : '<code>' + row.to + '</code>' + btn('txid', t('Copy transaction ID', 'Copiar ID da transação'), 'link') + btn('idqr', t('Show ID as QR', 'Mostrar ID em QR'), 'outline')}
   <a rel="noopener noreferrer" target="_blank" href="${explorer(row.i, row.hash)}">${t('View transaction', 'Ver transação')} ↗</a>
   ${!inbound && unresolved(row) ? '<p>' + t('Do not resend. Check the status before sending again.', 'Não reenvie. Confira o status antes de enviar novamente.') + '</p>' + btn('status' + row.i, t('Check status', 'Consultar status'), 'outline') : ''}</div>`
   }
@@ -117,6 +120,49 @@ export function payments({
       )
     )
   }
+  const photo = () =>
+    '<label class="qr-photo">' +
+    t('Read QR from photo', 'Ler QR de uma foto') +
+    '<input id="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>'
+  function watchPhoto(i, hashOnly) {
+    const field = modal.querySelector('#photo')
+    const msg = modal.querySelector('[role=alert]')
+    const proceed = modal.querySelector(
+      hashOnly ? '[data-do=trace]' : '[data-do=quote]',
+    )
+    field.onchange = async () => {
+      const file = field.files[0]
+      if (!file) return
+      field.disabled = proceed.disabled = true
+      msg.textContent = ''
+      try {
+        const value = await readPhoto(file)
+        if (!field.isConnected || !modal.open) return
+        if (hashOnly) {
+          explorer(i, value)
+          modal.querySelector('#hash').value = value
+        } else {
+          const parsed = parseRequest(i, value, from(i))
+          modal.querySelector('#to').value = value
+          modal.querySelector('#amount').value = parsed.value
+            ? display(i, parsed.value).split(' ')[0]
+            : ''
+        }
+      } catch {
+        if (field.isConnected) {
+          modal.querySelector(hashOnly ? '#hash' : '#to').value = ''
+          if (!hashOnly) modal.querySelector('#amount').value = ''
+          msg.textContent = t(
+            'Check the network and photo, or paste the text instead.',
+            'Confira a rede e a foto ou cole o texto.',
+          )
+        }
+      } finally {
+        field.value = ''
+        field.disabled = proceed.disabled = false
+      }
+    }
+  }
   function lookup() {
     show(
       t('Verify incoming payment', 'Verificar recebimento'),
@@ -124,7 +170,9 @@ export function payments({
         network(asset) +
         '<label>' +
         t('Transaction ID', 'ID da transação') +
-        '<input id="hash" autocomplete="off" spellcheck="false" maxlength="66"></label><p>' +
+        '<input id="hash" autocomplete="off" spellcheck="false" maxlength="66"></label>' +
+        photo() +
+        '<p>' +
         t(
           'Check a direct payment to this wallet. The ID will be sent to ',
           'Confira um pagamento direto para esta carteira. O ID será enviado a ',
@@ -133,6 +181,7 @@ export function payments({
         '</p>' +
         btn('trace', t('Check payment', 'Consultar pagamento'), 'dark'),
     )
+    watchPhoto(asset, true)
   }
   function activity(hide) {
     try {
@@ -172,6 +221,8 @@ export function payments({
   <input id="request" inputmode="decimal" maxlength="18" autocomplete="off" placeholder="${t('Optional', 'Opcional')}"></label>
   ${btn('request', t('Update QR', 'Atualizar QR'), 'outline')}
   ${btn('uri', t('Copy payment request', 'Copiar pedido de pagamento'), 'link')}
+  ${i ? btn('claim', t('Get 1 test USDT from Aave', 'Obter 1 USDT de teste da Aave'), 'outline') : '<a class="funding" rel="noopener noreferrer" target="_blank" href="https://bitcoinsignetfaucet.com/">' + t('Get Signet sats', 'Obter satoshis da Signet') + ' ↗</a>'}
+  ${i ? '<a class="funding" rel="noopener noreferrer" target="_blank" href="https://cloud.google.com/application/web3/faucet/ethereum/sepolia">' + t('Get Sepolia ETH for gas', 'Obter ETH da Sepolia para taxas') + ' ↗</a><small>' + t('Requesting tokens shares this address with PublicNode and costs Sepolia ETH.', 'A solicitação informa este endereço ao PublicNode e custa ETH da Sepolia.') + '</small>' : ''}
   ${btn('lookup', t('Verify incoming payment', 'Verificar recebimento'), 'outline')}
   <small>${note(i)}</small>${i ? '<details><summary>' + t('Token contract', 'Contrato do token') + '</summary><code>' + token + '</code></details>' : ''}`,
     )
@@ -191,13 +242,47 @@ export function payments({
         network(i) +
         `
    <label>${t('Recipient', 'Destinatário')}<input id="to" maxlength="320" autocomplete="off" spellcheck="false" placeholder="${t('Address or payment request', 'Endereço ou pedido de pagamento')}"></label>
-   <label>${t('Amount', 'Valor')} (${i ? 'test USDT' : 'sat'})<input id="amount" maxlength="18" autocomplete="off" inputmode="${i ? 'decimal' : 'numeric'}" placeholder="${i ? '25.00' : '25000'}"></label>
+   ${photo()}<label>${t('Amount', 'Valor')} (${i ? 'test USDT' : 'sat'})<input id="amount" maxlength="18" autocomplete="off" inputmode="${i ? 'decimal' : 'numeric'}" placeholder="${i ? '25.00' : '25000'}"></label>
    <small>${note(i)}</small>
    <p>${privacy(i)} ${t('A fee check also shares the recipient and amount.', 'A consulta da taxa também informa o destinatário e o valor.')}</p>
    ${btn('quote', t('Review payment', 'Revisar pagamento'), 'dark')}`,
     )
+    watchPhoto(i, false)
     modal.querySelector('#to').value = to
     modal.querySelector('#amount').value = amount
+  }
+  function claimApproval(r) {
+    show(
+      t('Review test token request', 'Revisar pedido de token de teste'),
+      network(1) +
+        '<p>' +
+        t('You receive', 'Você recebe') +
+        ' <strong>1 test USDT</strong><code>' +
+        r.from +
+        '</code></p>' +
+        '<p>Aave faucet<code>' +
+        faucet +
+        '</code></p><p>' +
+        t('Token contract', 'Contrato do token') +
+        '<code>' +
+        token +
+        '</code></p>' +
+        '<p>' +
+        t('You pay at most ', 'Você paga no máximo ') +
+        feeText(1, r.fee) +
+        t(
+          ' on Sepolia. Valid for 90 seconds.',
+          ' na Sepolia. Válido por 90 segundos.',
+        ) +
+        '</p>' +
+        btn(
+          'approve',
+          t('Sign request on Sepolia', 'Assinar pedido na Sepolia'),
+          'dark',
+        ) +
+        btn('close', t('Cancel', 'Cancelar'), 'link'),
+    )
+    review = r
   }
   function approval(r) {
     const { i, from, to, fee, value } = r
@@ -288,6 +373,29 @@ export function payments({
     loading = true
     button.disabled = true
     try {
+      if (action === 'idqr') {
+        const link = button.closest('.receipt').querySelector('a')
+        const hash = new URL(link.href).pathname.split('/').pop()
+        const networkIndex = hash.startsWith('0x') ? 1 : 0
+        explorer(networkIndex, hash)
+        const image = await QR.toDataURL(hash, { width: 240, margin: 4 })
+        if (live())
+          show(
+            t('Transaction ID', 'ID da transação'),
+            network(networkIndex) +
+              '<div class="receive"><img alt="QR" src="' +
+              image +
+              '"><code>' +
+              hash +
+              '</code></div><p>' +
+              t(
+                'Verify this ID in the receiving wallet. The QR alone does not confirm payment.',
+                'Confira este ID na carteira de destino. O QR sozinho não confirma o pagamento.',
+              ) +
+              '</p>',
+          )
+        return
+      }
       if (action === 'txid') {
         const link = button.closest('.receipt').querySelector('a')
         await navigator.clipboard.writeText(
@@ -375,6 +483,13 @@ export function payments({
         const text = modal.querySelector('#request').value.trim()
         return await receive(text ? units(i, text) : null)
       }
+      if (action === 'claim') {
+        if (i !== 1) throw Error('network')
+        if (history(1, from(1)).some(unresolved)) throw Error('pending')
+        const result = await prepareClaim(from(1))
+        if (live() && modal.open) claimApproval(result)
+        return
+      }
       if (action === 'quote') {
         const { to, value } = parseRequest(
           i,
@@ -398,7 +513,8 @@ export function payments({
         if (!approved) return
         review = null
         button.textContent = t('Verifying…', 'Verificando…')
-        modal.querySelector('[data-do=edit]').disabled = true
+        const edit = modal.querySelector('[data-do=edit]')
+        if (edit) edit.disabled = true
         const result = await sendOnce(
           approved,
           unlock,

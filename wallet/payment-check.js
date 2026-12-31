@@ -86,7 +86,7 @@ async function profile(width) {
         const data = req.postDataJSON()
         const result = await evm.route(data)
         // Anvil accepted the payment, but the browser loses the HTTP response.
-        if (data.method === 'eth_sendRawTransaction')
+        if (data.method === 'eth_sendRawTransaction' && evm.hashes.length === 1)
           return await route.abort('failed')
         return await route.fulfill({
           headers,
@@ -157,14 +157,32 @@ async function receive(p, i) {
     })
   const decoded = jsQR(new Uint8ClampedArray(rgba), width, height)
   assert.ok(decoded && decoded.data === request, 'QR and clipboard must agree')
+  const photo = await qrImage(p)
   await click(p, 'close')
-  return decoded.data
+  return { request: decoded.data, photo }
 }
-async function verify(p, i, hash, expected) {
+async function qrImage(p) {
+  return Buffer.from(
+    (await p.locator('dialog img').getAttribute('src')).split(',')[1],
+    'base64',
+  )
+}
+async function upload(p, photo, selector, expected) {
+  await p
+    .locator('#photo')
+    .setInputFiles({ name: 'qr.png', mimeType: 'image/png', buffer: photo })
+  await p.waitForFunction(
+    (s) => document.querySelector(s)?.value.length > 0,
+    selector,
+  )
+  assert.equal(await p.inputValue(selector), expected)
+}
+async function verify(p, i, hash, expected, photo) {
   await click(p, 'history')
   await click(p, 'lookup')
   await click(p, 'pick' + i)
-  await p.fill('#hash', hash)
+  if (photo) await upload(p, photo, '#hash', hash)
+  else await p.fill('#hash', hash)
   await click(p, 'trace')
   await p.waitForSelector('dialog .receipt')
   assert.ok((await p.innerText('dialog .receipt strong')).includes(expected))
@@ -175,12 +193,12 @@ async function pay(a, b, i) {
   const p = a.page,
     q = b.page
   const node = i ? evm : core
-  const request = await receive(q, i)
+  const { request, photo } = await receive(q, i)
   const { to, value } = parseRequest(i, request, a.refs[i])
   assert.ok(to === b.refs[i] && value === (i ? 25000000n : 25000n))
   await click(p, 'send')
   await click(p, 'pick' + i)
-  await p.fill('#to', request)
+  await upload(p, photo, '#to', request)
   await click(p, 'quote')
   await p.waitForSelector('[data-do=approve]')
   const review = await p.locator('dialog .line strong').allTextContents()
@@ -197,6 +215,9 @@ async function pay(a, b, i) {
     ),
   )
   const hash = await copy(p, 'txid')
+  await p.locator('dialog [data-do=idqr]').click()
+  await p.waitForSelector('dialog img')
+  const idPhoto = await qrImage(p)
   assert.ok(node.hashes.length === 1 && node.hashes[0] === hash)
   await click(p, 'close')
   await p.reload()
@@ -208,7 +229,7 @@ async function pay(a, b, i) {
   await p.getByText('Check the pending payment in Activity first.').waitFor()
   await click(p, 'close')
   if (!i) {
-    await verify(q, i, hash, 'Pending · 25000 sat')
+    await verify(q, i, hash, 'Pending · 25000 sat', idPhoto)
     await core.mine()
   }
   await click(p, 'history')
@@ -235,6 +256,7 @@ async function pay(a, b, i) {
     i,
     hash,
     i ? 'Confirmed · 25.0 test USDT' : 'Confirmed · 25000 sat',
+    idPhoto,
   )
   await click(q, 'history')
   assert.equal(await q.locator('.receipt').count(), i + 1)
@@ -274,9 +296,26 @@ try {
       )
       await checkBalances(a.page, 4999974718, 75)
       await checkBalances(b.page, 25000, 25)
+      await click(a.page, 'receive')
+      await click(a.page, 'pick1')
+      await click(a.page, 'claim')
+      await a.page.waitForSelector(
+        'dialog [data-do=approve],dialog [role=alert]:not(:empty)',
+      )
+      assert.equal(await a.page.innerText('dialog [role=alert]'), '')
+      await click(a.page, 'approve')
+      await a.page.waitForSelector('dialog .receipt')
+      await click(a.page, 'status1')
+      await click(a.page, 'history')
+      await a.page
+        .getByText('Aave faucet · Confirmed · 1.0 test USDT', { exact: true })
+        .waitFor()
+      assert.equal(await evm.balance(a.refs[1]), 76000000n)
+      assert.equal(evm.hashes.length, 2)
+      console.log('Local Aave faucet request verified. Credit: 1 test USDT.')
       assert.deepEqual(failures, [])
       console.log(
-        'Both browser profiles agree. One submission per asset. No public broadcast.',
+        'Both browser profiles agree. One payment per asset and one faucet request. No public broadcast.',
       )
     })
   })

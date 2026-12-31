@@ -1,16 +1,18 @@
-# Clavis Wallet · Testnet Preview 0.3.1
+# Clavis Wallet · Testnet Preview 0.3.2
 
 Send and receive test assets on Bitcoin Signet and Ethereum Sepolia. Clavis uses Tether WDK locally. **No mainnet, real funds, real keys or production use.** The Sepolia token is an Aave test asset. It has no monetary value or redemption rights.
+
+[Teste em dois celulares](DOIS-CELULARES.md) · [Public network checks](PUBLIC-CHECK.md)
 
 ## Try a payment between two browsers
 
 1. Open separate profiles for the payer and recipient. Create disposable wallets. Save and check backups first.
 2. On the receiving side, select **Receive** and choose Bitcoin or USDT · Aave. Enter an optional amount, select **Update QR**, then **Copy payment request**. Only share a test address or payment request. Never share recovery files.
-3. The payer needs Signet coins or [Aave test USDT on Sepolia](https://sepolia.etherscan.io/token/0xaA8E23Fb1079EA71e0a56F48a2aA51851D8433D0) plus Sepolia ETH for gas. This app does not supply tokens. **Check balances** reads both networks on demand. An em dash means no current reading.
-4. Choose **Send** on the same network and paste the request. A bare address requires a separate amount. Bitcoin amounts use whole satoshis. The test token supports six decimals. Check the full address and network independently of the QR.
+3. The payer needs Signet coins or [Aave test USDT on Sepolia](https://sepolia.etherscan.io/token/0xaA8E23Fb1079EA71e0a56F48a2aA51851D8433D0) plus Sepolia ETH for gas. Fund the payer with [Signet sats](https://bitcoinsignetfaucet.com/) and [Sepolia ETH](https://cloud.google.com/application/web3/faucet/ethereum/sepolia). Under **Receive → USDT · Aave**, select **Get 1 test USDT from Aave**, check the address and maximum fee, then **Sign request on Sepolia**. Wait for confirmation and refresh balances. Save enough test ETH for the payment. **Check balances** reads both networks on demand. An em dash means no current reading.
+4. Choose **Send** on the same network and paste the request or select **Read QR from photo**. A bare address requires a separate amount. Bitcoin amounts use whole satoshis. The test token supports six decimals. Check the full address and network independently of the QR.
 5. Choose **Review payment**. Check the credit, fee and total. Close to cancel. Only **Sign and send** initiates signing and submission. A protected wallet asks for its passkey again. Temporary wallets use the explicit button alone.
 6. Use **Activity → Check status** and the explorer to inspect the outgoing transaction. If the result is uncertain, do not repeat it from another device. Choose **Copy transaction ID** and share only the public ID with the recipient.
-7. On the receiving side, open **Receive → Verify incoming payment** or **Activity → Verify incoming payment**. Select the network, paste the ID and compare the amount against the original request. Refresh balances separately. Recheck pending IDs after inclusion. Only manually checked receipts appear during the current session. Check that the ID has not already been used for a different order.
+7. On the receiving side, open **Receive → Verify incoming payment** or **Activity → Verify incoming payment**. Select the network, paste the ID or read the sender’s transaction ID QR from a photo and compare the amount against the original request. Refresh balances separately. Recheck pending IDs after inclusion. Only manually checked receipts appear during the current session. Check that the ID has not already been used for a different order.
 
 [Two-wallet validation report and reproduction steps](PAYMENT-CHECK.md)
 

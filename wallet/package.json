@@ -10,7 +10,9 @@
     "test:browser": "node browser-check.js",
     "format": "prettier --write --no-semi --single-quote *.js *.cjs *.css index.html",
     "test:networks": "node check-networks.js",
-    "test:payments": "node payment-check.js"
+    "test:payments": "node payment-check.js",
+    "test:public": "node public-check.js",
+    "test:public-browser": "node public-browser-check.js"
   },
   "dependencies": {
     "@scure/bip32": "2.5.0",
@@ -24,20 +26,20 @@
     "esbuild": "0.28.2",
     "ethers": "6.18.0",
     "events": "3.3.0",
+    "jsqr": "1.4.0",
     "qrcode": "1.5.4"
   },
   "overrides": {
     "ethers": {
-      "ws": "8.23.3"
+      "ws": "8.23.4"
     }
   },
   "devDependencies": {
-    "jsqr": "1.4.0",
     "playwright-core": "1.66.1",
     "prettier": "3.10.3"
   },
   "engines": {
     "node": ">=24"
   },
-  "version": "0.3.1"
+  "version": "0.3.2"
 }

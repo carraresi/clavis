@@ -16,6 +16,32 @@ const bitcoin = 'https://mempool.space/signet/api'
 const ethereum = 'https://ethereum-sepolia-rpc.publicnode.com'
 export const token = '0xaA8E23Fb1079EA71e0a56F48a2aA51851D8433D0'
 export const chainId = 11155111
+export const faucet = '0xC959483DBa39aa9E78757139af0e9a2EDEb3f42D'
+export const faucetHash =
+  '0xdbd77aed04a5a463268b1d9e0c2ba31f6701709204c59b07adfdc8e16356db7a'
+const faucetAbi = new Interface([
+  'function mint(address,address,uint256) returns (uint256)',
+])
+const claimAmount = 1000000n
+const claimData = (from) =>
+  faucetAbi.encodeFunctionData('mint', [token, from, claimAmount])
+export async function simulateClaim(from) {
+  destination(1, from)
+  await verifyChain(1)
+  const [code, owner] = await Promise.all([
+    rpc('eth_getCode', [faucet, 'latest']),
+    rpc('eth_call', [{ to: token, data: '0x8da5cb5b' }, 'latest']),
+  ])
+  check(
+    keccak256(code) === faucetHash && numeric(owner) === BigInt(faucet),
+    'faucet',
+  )
+  const result = await rpc('eth_call', [
+    { from, to: faucet, data: claimData(from) },
+    'latest',
+  ])
+  check(numeric(result) === claimAmount, 'faucet')
+}
 const erc = new Interface([
   'function balanceOf(address) view returns(uint256)',
   'function transfer(address,uint256) returns(bool)',
@@ -211,12 +237,12 @@ const btcConfig = (coins) => ({
   client: btcClient(coins),
 })
 const transferData = (to, n) => erc.encodeFunctionData('transfer', [to, n])
-export function receiptStatus(r, { hash, from, to, value }) {
+export function receiptStatus(r, { hash, from, to, value, claim = false }) {
   if (!r) return 'pending'
   check(
     r.transactionHash === hash &&
       getAddress(r.from) === from &&
-      getAddress(r.to) === token,
+      getAddress(r.to) === (claim ? faucet : token),
   )
   if (r.status === '0x0') return 'failed'
   check(
@@ -232,19 +258,28 @@ export function receiptStatus(r, { hash, from, to, value }) {
         const event = erc.parseLog(log)
         return (
           event?.name === 'Transfer' &&
-          event.args[0] === from &&
-          event.args[1] === to &&
+          event.args[0] === (claim ? ZeroAddress : from) &&
+          event.args[1] === (claim ? from : to) &&
           event.args[2] === BigInt(value)
         )
       }),
   )
   return 'confirmed'
 }
-export async function prepare(i, from, to, value, prior) {
+export const prepareClaim = (from, prior) =>
+  quote(1, from, faucet, claimAmount, prior, true)
+export const prepare = (i, from, to, value, prior) =>
+  quote(i, from, to, value, prior, false)
+export function paddedGas(estimate) {
+  check(estimate >= 21000n && estimate <= 150000n, 'fee')
+  const padded = (estimate * 12n) / 10n
+  return padded > 150000n ? 150000n : padded
+}
+async function quote(i, from, to, value, prior, claim) {
   check(destination(i, to, from) === to, 'recipient')
   check(units(i, i ? formatUnits(value, 6) : String(value)) === value, 'amount')
   const funds = await balances(i, from)
-  check(funds.amount >= value, 'funds')
+  if (!claim) check(funds.amount >= value, 'funds')
   let details
   if (!i) {
     const rate = BigInt((await read('/v1/fees/recommended')).halfHourFee)
@@ -264,20 +299,22 @@ export async function prepare(i, from, to, value, prior) {
     details = { rate, fee, coins: funds.coins }
   } else {
     check(funds.gas > 0n, 'gas')
-    const data = transferData(to, value)
+    if (claim) await simulateClaim(from)
+    const data = claim ? claimData(from) : transferData(to, value)
+    const contract = claim ? faucet : token
     const [nonce, latest, price, estimate, code] = await Promise.all([
       rpc('eth_getTransactionCount', [from, 'pending']),
       rpc('eth_getTransactionCount', [from, 'latest']),
       rpc('eth_gasPrice'),
-      rpc('eth_estimateGas', [{ from, to: token, data }]),
+      rpc('eth_estimateGas', [{ from, to: contract, data }]),
       rpc('eth_getCode', [to, 'latest']),
     ])
-    check(code === '0x', 'recipient')
+    check(claim ? keccak256(code) === faucetHash : code === '0x', 'recipient')
     check(
       numeric(nonce) === numeric(latest) && numeric(nonce) < 2147483648n,
       'pending',
     )
-    const gasLimit = prior?.tx.gasLimit ?? (numeric(estimate) * 12n) / 10n
+    const gasLimit = prior?.tx.gasLimit ?? paddedGas(numeric(estimate))
     const gasPrice = prior?.tx.gasPrice ?? numeric(price) * 2n
     check(
       gasPrice >= numeric(price) &&
@@ -291,7 +328,7 @@ export async function prepare(i, from, to, value, prior) {
       chainId,
       type: 0,
       nonce: Number(numeric(nonce)),
-      to: token,
+      to: contract,
       data,
       value: 0n,
       gasPrice,
@@ -300,7 +337,7 @@ export async function prepare(i, from, to, value, prior) {
     const provider = { request: ({ method, params }) => rpc(method, params) }
     const account = new WalletAccountReadOnlyEvm(from, { chainId, provider })
     const { fee } = await account.quoteSendTransaction({
-      to: token,
+      to: contract,
       data,
       gasLimit,
       gasPrice,
@@ -314,6 +351,7 @@ export async function prepare(i, from, to, value, prior) {
     from,
     to,
     value,
+    claim,
     ...details,
     expires: Date.now() + 90000,
   })
@@ -327,9 +365,10 @@ export function inspectSigned(review, raw) {
       tx.type === 0 &&
         tx.chainId === BigInt(chainId) &&
         tx.from === from &&
-        tx.to === token &&
+        tx.to === (review.claim ? faucet : token) &&
         tx.value === 0n &&
-        tx.data === transferData(to, value) &&
+        tx.data ===
+          (review.claim ? claimData(from) : transferData(to, value)) &&
         tx.nonce === review.tx.nonce &&
         tx.gasPrice === review.tx.gasPrice &&
         tx.gasLimit === review.tx.gasLimit &&
@@ -366,7 +405,11 @@ export function inspectSigned(review, raw) {
 export async function authorize(review, phrase, active) {
   const { i, from, to, value, expires, fee } = review
   check(active() && expires > Date.now(), 'changed')
-  const next = await prepare(i, from, to, value, review)
+  if (review.claim)
+    check(i === 1 && to === faucet && value === claimAmount, 'changed')
+  const next = review.claim
+    ? await prepareClaim(from, review)
+    : await prepare(i, from, to, value, review)
   check(
     fee === next.fee &&
       (i ? review.tx.nonce === next.tx.nonce : review.rate === next.rate),
@@ -413,7 +456,7 @@ export function explorer(i, hash) {
       : 'https://mempool.space/signet/tx/') + hash
   )
 }
-export async function status({ i, hash, from, to, value }) {
+export async function status({ i, hash, from, to, value, claim }) {
   check(validHash(i, hash))
   await verifyChain(i)
   if (!i) {
@@ -428,7 +471,7 @@ export async function status({ i, hash, from, to, value }) {
     return tx.status.confirmed === true ? 'confirmed' : 'pending'
   }
   const r = await rpc('eth_getTransactionReceipt', [hash])
-  return receiptStatus(r, { hash, from, to, value })
+  return receiptStatus(r, { hash, from, to, value, claim })
 }
 
 // A sender's screenshot or a balance change alone is not proof of receipt.

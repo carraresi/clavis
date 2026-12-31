@@ -7,6 +7,8 @@ import BTC from '@tetherto/wdk-wallet-btc'
 import { fresh, derive } from './core.js'
 import {
   units,
+  faucet,
+  paddedGas,
   requestUri,
   parseRequest,
   token,
@@ -303,4 +305,37 @@ test('incoming token proof binds network token, amount, sender and receiver', ()
   ]) {
     assert.throws(() => incomingReceipt(1, hash, to, { ...receipt, ...change }))
   }
+})
+
+test('gas margin never exceeds the hard ceiling', () => {
+  assert.equal(paddedGas(50000n), 60000n)
+  assert.equal(paddedGas(142008n), 150000n)
+  assert.throws(() => paddedGas(150001n))
+  assert.throws(() => paddedGas(20999n))
+})
+test('faucet receipt must mint to the requesting account', () => {
+  const abi = new Interface([
+    'event Transfer(address indexed from,address indexed to,uint256 value)',
+  ])
+  const row = { hash, from, to: faucet, value: 1000000n, claim: true }
+  const receipt = (recipient) => ({
+    transactionHash: hash,
+    status: '0x1',
+    from,
+    to: faucet,
+    logs: [
+      {
+        address: token,
+        transactionHash: hash,
+        ...abi.encodeEventLog('Transfer', [
+          '0x' + '0'.repeat(40),
+          recipient,
+          row.value,
+        ]),
+      },
+    ],
+  })
+  assert.equal(receiptStatus(receipt(from), row), 'confirmed')
+  assert.throws(() => receiptStatus(receipt(to), row))
+  assert.throws(() => receiptStatus(receipt(from), { ...row, claim: false }))
 })

@@ -1,6 +1,7 @@
 import { keccak256, toUtf8Bytes } from 'ethers'
 import {
   destination,
+  faucet,
   explorer,
   units,
   authorize,
@@ -19,6 +20,9 @@ export function history(i, from) {
     if (
       !['unknown', 'pending', 'confirmed', 'failed'].includes(row.status) ||
       row.i !== i ||
+      (row.claim !== undefined && typeof row.claim !== 'boolean') ||
+      (row.claim &&
+        (i !== 1 || row.to !== faucet || row.value !== '1000000')) ||
       row.from !== from ||
       destination(i, row.to, from) !== row.to ||
       typeof row.value !== 'string' ||
@@ -59,6 +63,7 @@ export async function sendOnce(review, unlock, active) {
       to,
       value: String(value),
       hash: signed.hash,
+      claim: review.claim,
       status: 'unknown',
     }
     rows.unshift(row)

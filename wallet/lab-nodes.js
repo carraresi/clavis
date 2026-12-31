@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises'
 import { createInterface } from 'node:readline'
 import { address, networks } from 'bitcoinjs-lib'
 import { keccak256, AbiCoder, Interface, toBeHex } from 'ethers'
-import { chainId, token } from './testnets.js'
+import { chainId, token, faucet, faucetHash } from './testnets.js'
 import assert from 'node:assert/strict'
 
 const requirePayment = createRequire(
@@ -31,8 +31,7 @@ const evmMethods = new Set([
   'eth_getTransactionReceipt',
 ])
 
-export async function tokenCode() {
-  const cached = process.env.CLAVIS_TOKEN_RUNTIME
+async function loadCode(contract, cached, hash) {
   const code = cached
     ? (await readFile(cached, 'utf8')).trim()
     : (
@@ -45,20 +44,27 @@ export async function tokenCode() {
               id: 1,
               jsonrpc: '2.0',
               method: 'eth_getCode',
-              params: [token, 'latest'],
+              params: [contract, 'latest'],
             }),
             signal: AbortSignal.timeout(12000),
           })
         ).json()
       ).result
-  assert.equal(
-    keccak256(code),
-    '0xada27a4287f9171a4d23a4d5977c9a583d718906f6aa2d6d7f24739c397306f2',
-  )
+  assert.equal(keccak256(code), hash)
   return code
 }
 
-export async function withAnvil(code, run) {
+export async function tokenCode() {
+  return Promise.all([
+    loadCode(
+      token,
+      process.env.CLAVIS_TOKEN_RUNTIME,
+      '0xada27a4287f9171a4d23a4d5977c9a583d718906f6aa2d6d7f24739c397306f2',
+    ),
+    loadCode(faucet, process.env.CLAVIS_FAUCET_RUNTIME, faucetHash),
+  ])
+}
+export async function withAnvil([code, faucetCode], run) {
   const arch = process.arch === 'x64' ? 'amd64' : process.arch
   const path = requirePayment.resolve(
     '@foundry-rs/anvil-' + process.platform + '-' + arch + '/bin/anvil',
@@ -107,8 +113,13 @@ export async function withAnvil(code, run) {
     assert.equal(Number(await rpc('eth_chainId')), chainId)
     assert.equal(await rpc('eth_blockNumber'), '0x0')
     await rpc('anvil_setCode', [token, code])
-    // Copying runtime code does not run the ERC-20 constructor. Initialize its decimals field.
-    await rpc('anvil_setStorageAt', [token, toBeHex(5, 32), toBeHex(6, 32)])
+    await rpc('anvil_setCode', [faucet, faucetCode])
+    // Match the token's packed decimals and owner fields without running the constructor.
+    await rpc('anvil_setStorageAt', [
+      token,
+      toBeHex(5, 32),
+      toBeHex((BigInt(faucet) << 8n) | 6n, 32),
+    ])
     assert.equal(
       BigInt(
         await rpc('eth_call', [{ to: token, data: '0x313ce567' }, 'latest']),
