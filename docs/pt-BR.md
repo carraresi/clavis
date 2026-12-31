@@ -8,6 +8,8 @@ Na Clavis, você pode treinar essa decisão. Abra um presente em bitcoin, envie 
 
 > **Use apenas os valores fictícios do simulador.** A Clavis não cria chaves, não aceita depósitos e não se conecta a uma blockchain. O exercício não valida seu backup real. Nunca digite suas palavras de recuperação.
 
+[Faça um exercício no navegador](https://rodrigocarraresi.com/projects/clavis-wallet/). Você enviou 25 USDT para a Ana. Qual lançamento no extrato fictício mostra esse pagamento?
+
 ## Como começar
 
 Com o Node.js 22 ou mais recente, abra a pasta do projeto no terminal e execute `npm start`. Não é preciso instalar dependências.
